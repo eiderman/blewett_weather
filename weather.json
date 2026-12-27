@@ -203,28 +203,7 @@
   },
   "alerts": {
     "nws": [],
-    "synthetic": [
-      {
-        "category": "snow_level",
-        "id": "snow-level-accumulation",
-        "metrics": {
-          "nws_min_snow_level_m": 914.4,
-          "nws_zones": [
-            "WAZ523"
-          ],
-          "open_meteo_min_freezing_level_m": 730.0,
-          "open_meteo_snowfall_24h_mm": 0.0,
-          "snotel_snow_depth_24h_m": 0.0,
-          "snotel_snow_depth_m": 0.584,
-          "snow_level_threshold_m": 1524
-        },
-        "severity": "advisory",
-        "summary": "NWS zones (WAZ523) forecast snow levels down to 914 m; SNOTEL 24h snow depth change +0.000 m.",
-        "title": "Old Blewett Pass Snow Level / Accumulation",
-        "valid_from_utc": "2026-12-27T19:42:32Z",
-        "valid_until_utc": null
-      }
-    ]
+    "synthetic": []
   },
   "astronomy": {
     "meteor_showers": [
@@ -302,7 +281,7 @@
     "current_g_scale": 0,
     "current_g_text": "none",
     "feed_errors": {},
-    "fetched_at_utc": "2026-12-27T19:42:32Z",
+    "fetched_at_utc": "2026-12-27T19:49:44Z",
     "forecast_g_scale_max": 0,
     "forecast_kp_max": 3.67,
     "kp_forecast": [
@@ -440,41 +419,41 @@
         "time_utc": "2026-12-30T00:00:00Z"
       }
     ],
-    "observed_kp": 0.67,
-    "observed_kp_time_utc": "2026-12-27T19:38:00Z",
+    "observed_kp": 0.0,
+    "observed_kp_time_utc": "2026-12-27T19:46:00Z",
     "ovation": {
-      "forecast_time_utc": "2026-12-27T20:41:00Z",
+      "forecast_time_utc": "2026-12-27T20:46:00Z",
       "north_horizon_max_probability": 0,
-      "observation_time_utc": "2026-12-27T19:37:00Z",
+      "observation_time_utc": "2026-12-27T19:42:00Z",
       "overhead_probability": 0,
       "site_lat": 47,
       "site_lon_360": 239
     },
     "solar_wind": {
-      "bt_nt": 4.72,
-      "bz_gsm_nt": 2.81,
-      "density_p_cm3": 1.93,
-      "observed_at_utc": "2026-12-27T19:38:00Z",
+      "bt_nt": 4.6,
+      "bz_gsm_nt": 2.4,
+      "density_p_cm3": 1.86,
+      "observed_at_utc": "2026-12-27T19:45:00Z",
       "source": "SOLAR1",
-      "speed_kms": 415.1
+      "speed_kms": 407.2
     }
   },
   "current": {
     "apparent_temperature": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-27T19:30:00Z",
+      "observed_at_utc": "2026-12-27T19:45:00Z",
       "source": "open_meteo",
-      "value": -6.2
+      "value": -6.1
     },
     "cloud_cover": 100.0,
-    "cloud_cover_high": 45.0,
-    "cloud_cover_low": 81.0,
-    "cloud_cover_mid": 53.0,
+    "cloud_cover_high": 58.0,
+    "cloud_cover_low": 66.0,
+    "cloud_cover_mid": 81.0,
     "cwop_status": "offline",
-    "dew_point": -2.0,
-    "direct_normal_irradiance": 289.5,
-    "direct_radiation": 93.0,
-    "freezing_level_height": 1110.0,
+    "dew_point": -2.5,
+    "direct_normal_irradiance": 351.4,
+    "direct_radiation": 115.0,
+    "freezing_level_height": 1130.0,
     "precip_today": {
       "is_fallback": false,
       "observed_at_utc": "2026-12-27T19:00:00Z",
@@ -494,8 +473,8 @@
       "source": "snotel",
       "value": 2.5
     },
-    "relative_humidity": 93.0,
-    "shortwave_radiation": 247.0,
+    "relative_humidity": 89.0,
+    "shortwave_radiation": 278.0,
     "snow_depth": {
       "is_fallback": false,
       "observed_at_utc": "2026-12-27T19:00:00Z",
@@ -509,7 +488,7 @@
       "value": -1.4
     },
     "uv_index": 1.4,
-    "uv_index_clear_sky": 1.7,
+    "uv_index_clear_sky": 1.8,
     "water_year_precip": {
       "is_fallback": false,
       "observed_at_utc": "2026-12-27T19:00:00Z",
@@ -518,15 +497,15 @@
     },
     "weather_code": 3,
     "weather_description": "Overcast",
-    "wet_bulb_temperature": -1.7,
+    "wet_bulb_temperature": -1.9,
     "wind": {
-      "direction": 217.0,
+      "direction": 214.0,
       "direction_cardinal": "SW",
       "gusts": 9.3,
       "is_fallback": true,
-      "observed_at_utc": "2026-12-27T19:30:00Z",
+      "observed_at_utc": "2026-12-27T19:45:00Z",
       "source": "open_meteo",
-      "speed": 5.1
+      "speed": 5.2
     },
     "winter_rain_override_active": true,
     "yesterday_temperature": {
@@ -2274,7 +2253,7 @@
   },
   "meta": {
     "cadence_minutes": 60,
-    "generated_at_utc": "2026-12-27T19:42:32Z"
+    "generated_at_utc": "2026-12-27T19:49:44Z"
   },
   "mountain_pass": null,
   "schema_version": "1.0",
@@ -2308,72 +2287,72 @@
   },
   "source_status": {
     "astronomy": {
-      "data_timestamp_utc": "2026-12-27T19:38:00Z",
+      "data_timestamp_utc": "2026-12-27T19:46:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-27T19:42:32Z",
+      "fetched_at_utc": "2026-12-27T19:49:44Z",
       "status": "ok",
       "sub_sources": {}
     },
     "cwop": {
       "data_timestamp_utc": null,
       "error": "No observations returned by NWS/MADIS",
-      "fetched_at_utc": "2026-12-27T19:42:32Z",
+      "fetched_at_utc": "2026-12-27T19:49:44Z",
       "status": "offline",
       "sub_sources": {}
     },
     "nws": {
       "data_timestamp_utc": "2026-12-27T18:33:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-27T19:42:32Z",
+      "fetched_at_utc": "2026-12-27T19:49:44Z",
       "status": "ok",
       "sub_sources": {
         "alerts:WAZ048": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         },
         "alerts:WAZ523": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ048": {
           "data_timestamp_utc": "2026-12-27T18:32:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ523": {
           "data_timestamp_utc": "2026-12-27T18:33:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         }
       }
     },
     "open_meteo": {
-      "data_timestamp_utc": "2026-12-27T19:30:00Z",
+      "data_timestamp_utc": "2026-12-27T19:45:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-27T19:42:32Z",
+      "fetched_at_utc": "2026-12-27T19:49:44Z",
       "status": "ok",
       "sub_sources": {
         "air_quality": {
           "data_timestamp_utc": "2026-12-27T19:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast": {
-          "data_timestamp_utc": "2026-12-27T19:30:00Z",
+          "data_timestamp_utc": "2026-12-27T19:45:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         }
@@ -2382,20 +2361,20 @@
     "snotel": {
       "data_timestamp_utc": "2026-12-27T19:00:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-27T19:42:32Z",
+      "fetched_at_utc": "2026-12-27T19:49:44Z",
       "status": "ok",
       "sub_sources": {
         "daily": {
           "data_timestamp_utc": "2026-12-27T08:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         },
         "hourly": {
           "data_timestamp_utc": "2026-12-27T19:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-27T19:42:32Z",
+          "fetched_at_utc": "2026-12-27T19:49:44Z",
           "status": "ok",
           "sub_sources": {}
         }
