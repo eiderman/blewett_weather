@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Aurora alert">
+  <rect width="32" height="32" rx="6" fill="#0F172A"/>
+  <path d="M3 20 Q11 9 18 15 T29 8 L29 17 Q21 23 14 18 T3 25 Z" fill="#22C55E"/>
+  <path d="M3 15 Q11 6 18 11 T29 6 L29 11 Q21 16 14 13 T3 19 Z" fill="#3B82F6"/>
+</svg>

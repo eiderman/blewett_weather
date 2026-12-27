@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" role="img" aria-label="Thunderstorm night">
+  <rect width="160" height="112" fill="#0F172A"/>
+  <path d="M44 54 H126 C134 54 140 48 140 40 C140 32 134 26 126 25 C123 15 113 9 102 9 C91 9 82 15 79 25 C76 24 74 24 71 24 C60 24 52 32 52 41 C45 42 40 46 40 50 C40 52 42 54 44 54 Z" fill="#94A3B8"/>
+  <polygon points="94,54 78,80 91,80 85,102 112,72 97,72 105,54" fill="#F6C422"/>
+  <g stroke="#3B82F6" stroke-width="3" stroke-linecap="round">
+    <line x1="62" y1="64" x2="56" y2="80"/>
+    <line x1="124" y1="64" x2="118" y2="80"/>
+  </g>
+</svg>
