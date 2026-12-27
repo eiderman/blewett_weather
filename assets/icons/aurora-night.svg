@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" role="img" aria-label="Green aurora night">
+  <rect width="160" height="112" fill="#09111E"/>
+  <circle cx="26" cy="18" r="1.5" fill="#E2E8F0"/>
+  <circle cx="68" cy="14" r="1.2" fill="#CBD5E1"/>
+  <circle cx="136" cy="18" r="1.5" fill="#E2E8F0"/>
+  <path d="M0 64 Q40 24 82 46 T160 20 L160 54 Q118 72 78 54 T0 82 Z" fill="#16A34A"/>
+  <path d="M0 52 Q44 18 86 36 T160 14 L160 32 Q118 48 78 36 T0 64 Z" fill="#4ADE80"/>
+</svg>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather Icon Gallery — Old Blewett Pass</title>
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.85rem;
+    }
+    .gallery-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .alert-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .alert-sample {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.6rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .moon-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 0.75rem;
+    }
+    .moon-sample {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-alt);
+      text-align: center;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-main">
+      <div class="site-title-group">
+        <h1>Weather Icon Gallery</h1>
+        <div class="site-meta">
+          <span>All forecast tiles, night-sky overlays, alert badges, and moon phases</span>
+          <span class="meta-sep">&middot;</span>
+          <a href="./index.html">&larr; Back to Dashboard</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="section-head">
+        <h2>Day &amp; Night Weather Tiles</h2>
+        <span class="section-sub">Shown at dashboard scale with sample temperature overlays</span>
+      </div>
+      <div id="weather-gallery" class="gallery-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Night-Sky Opportunity Overlays</h2>
+        <span class="section-sub">Aurora (green &amp; high-intensity red) and Meteor Showers</span>
+      </div>
+      <div id="nightsky-gallery" class="gallery-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Moon Phases</h2>
+        <span class="section-sub">Rendered dynamically from moon_phase_days</span>
+      </div>
+      <div id="moon-gallery" class="moon-gallery"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Alert Type Badges</h2>
+      </div>
+      <div id="alert-gallery" class="alert-gallery"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    const RASTER_SET = new Set([
+      "clear-day", "clear-night",
+      "partly-cloudy-day",
+      "cloudy-day", "cloudy-night",
+      "rain-day", "rain-night",
+      "snow-day", "snow-night"
+    ]);
+
+    function imgSrc(name) {
+      const ext = RASTER_SET.has(name) ? "jpg" : "svg";
+      return `./assets/icons/${name}.${ext}?v=${Date.now()}`;
+    }
+
+    const pairs = [
+      { key: "clear", label: "Clear", hi: "74°", lo: "46°", extraDay: "", extraNight: "" },
+      { key: "partly-cloudy", label: "Partly Cloudy", hi: "62°", lo: "38°", extraDay: "", extraNight: "" },
+      { key: "cloudy", label: "Overcast", hi: "41°", lo: "28°", extraDay: "", extraNight: "" },
+      { key: "fog", label: "Fog", hi: "37°", lo: "29°", extraDay: "", extraNight: "" },
+      { key: "rain", label: "Rain", hi: "48°", lo: "39°", extraDay: "", extraNight: "" },
+      { key: "mix", label: "Rain / Snow Mix", hi: "35°", lo: "31°", extraDay: "", extraNight: "" },
+      { key: "snow", label: "Snow", hi: "30°", lo: "18°", extraDay: '3.5"', extraNight: '2.0"' },
+      { key: "storm", label: "Thunderstorm", hi: "78°", lo: "54°", extraDay: "", extraNight: "" },
+    ];
+
+    document.getElementById("weather-gallery").innerHTML = pairs.map((p) => `
+      <div class="gallery-pair">
+        <div class="day-col-head">${p.label}</div>
+        <article class="wx-tile is-day">
+          <div class="wx-art-wrap">
+            <img class="wx-art" src="${imgSrc(p.key + '-day')}" onerror="this.src='./assets/icons/${p.key}-day.svg'" alt="${p.label} day">
+            <span class="wx-temp-overlay">${p.hi}</span>
+            ${p.extraDay ? `<span class="wx-snow-pill">&#10052; ${p.extraDay}</span>` : ""}
+          </div>
+          <div class="wx-tile-caption">
+            <span class="wx-tile-primary">${p.key}-day</span>
+          </div>
+        </article>
+        <article class="wx-tile is-night">
+          <div class="wx-art-wrap">
+            <img class="wx-art" src="${imgSrc(p.key + '-night')}" onerror="this.src='./assets/icons/${p.key}-night.svg'" alt="${p.label} night">
+            <span class="wx-temp-overlay">${p.lo}</span>
+            ${p.extraNight ? `<span class="wx-snow-pill">&#10052; ${p.extraNight}</span>` : ""}
+          </div>
+          <div class="wx-tile-caption">
+            <span class="wx-tile-primary">${p.key}-night</span>
+          </div>
+        </article>
+      </div>
+    `).join("");
+
+    const nightSky = [
+      { key: "aurora-night", label: "Aurora (High Likelihood)", pill: "Aurora", cls: "is-opportunity", temp: "22°" },
+      { key: "aurora-night-red", label: "Aurora (High Intensity)", pill: "Strong Aurora", cls: "is-opportunity-red", temp: "19°" },
+      { key: "meteor-night", label: "Meteor Shower", pill: "Prime Meteors", cls: "is-opportunity", temp: "48°" },
+    ];
+
+    document.getElementById("nightsky-gallery").innerHTML = nightSky.map((n) => `
+      <div class="gallery-pair">
+        <div class="day-col-head">${n.label}</div>
+        <article class="wx-tile is-night ${n.cls}">
+          <div class="wx-art-wrap">
+            <img class="wx-art" src="${imgSrc(n.key)}" onerror="this.src='./assets/icons/${n.key}.svg'" alt="${n.label}">
+            <span class="wx-opp-pill">${n.pill}</span>
+            <span class="wx-temp-overlay">${n.temp}</span>
+          </div>
+          <div class="wx-tile-caption">
+            <span class="wx-tile-primary">${n.key}</span>
+          </div>
+        </article>
+      </div>
+    `).join("");
+
+    function moonPhaseSvg(phaseDays, size = 44) {
+      const cycle = 28.0;
+      const f = (((phaseDays ?? 0) % cycle) + cycle) % cycle / cycle;
+      const r = 18;
+      const cx = 22;
+      const cy = 22;
+      const rx = Math.abs(Math.cos(f * 2 * Math.PI)) * r;
+      const waxing = f <= 0.5;
+      let litPath = "";
+      if (f < 0.02 || f > 0.98) {
+        litPath = "";
+      } else if (Math.abs(f - 0.5) < 0.02) {
+        litPath = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#E6C36A"/>`;
+      } else {
+        const outerSweep = waxing ? 1 : 0;
+        const innerSweep = (waxing ? f < 0.25 : f > 0.75) ? 0 : 1;
+        litPath = `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outerSweep} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z" fill="#E6C36A"/>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" role="img" aria-label="Moon phase">
+        <circle cx="${cx}" cy="${cy}" r="${r + 2}" fill="#142136" stroke="#A3813D" stroke-width="1.5"/>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#1C2A44"/>
+        ${litPath}
+      </svg>`;
+    }
+
+    const moonPhases = [
+      { name: "New Moon", days: 0.2 },
+      { name: "Waxing Crescent", days: 3.7 },
+      { name: "First Quarter", days: 7.4 },
+      { name: "Waxing Gibbous", days: 11.1 },
+      { name: "Full Moon", days: 14.8 },
+      { name: "Waning Gibbous", days: 18.5 },
+      { name: "Last Quarter", days: 22.1 },
+      { name: "Waning Crescent", days: 25.8 },
+    ];
+    document.getElementById("moon-gallery").innerHTML = moonPhases.map((m) => `
+      <div class="moon-sample">
+        ${moonPhaseSvg(m.days, 48)}
+        <strong>${m.name}</strong>
+      </div>
+    `).join("");
+
+    const alerts = [
+      { key: "alert-aurora", label: "Aurora Opportunity" },
+      { key: "alert-meteor", label: "Meteor Shower" },
+      { key: "alert-heat", label: "Heat / UV Stress" },
+      { key: "alert-smoke", label: "Wildfire Smoke / AQI" },
+      { key: "alert-warning", label: "NWS Weather Hazard" },
+    ];
+    document.getElementById("alert-gallery").innerHTML = alerts.map((a) => `
+      <div class="alert-sample">
+        <img class="alert-icon" src="./assets/icons/${a.key}.svg" alt="${a.label}">
+        <span>${a.label}</span>
+      </div>
+    `).join("");
+  </script>
+</body>
+</html>

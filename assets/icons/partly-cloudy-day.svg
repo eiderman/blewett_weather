@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" role="img" aria-label="Partly cloudy day">
+  <rect width="160" height="112" fill="#2A6CB2"/>
+  <circle cx="118" cy="36" r="15" fill="#F6C422"/>
+  <path d="M52 72 H122 C130 72 136 66 136 58 C136 50 130 44 122 44 C119 34 110 27 99 27 C89 27 80 33 77 42 C75 41 72 40 69 40 C58 40 50 48 50 58 C44 59 40 63 40 67 C40 70 45 72 52 72 Z" fill="#FFFFFF"/>
+</svg>

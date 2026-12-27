@@ -274,6 +274,23 @@
         "kind": "astronomical",
         "start_utc": "2026-12-31T02:20:11Z"
       }
+    ],
+    "upcoming_lunar_times": [
+      {
+        "local_date": "2026-12-27",
+        "moonrise_utc": "2026-12-28T05:21:00Z",
+        "moonset_utc": "2026-12-27T18:28:00Z"
+      },
+      {
+        "local_date": "2026-12-28",
+        "moonrise_utc": "2026-12-29T06:39:00Z",
+        "moonset_utc": "2026-12-28T18:47:00Z"
+      },
+      {
+        "local_date": "2026-12-29",
+        "moonrise_utc": "2026-12-30T07:53:00Z",
+        "moonset_utc": "2026-12-29T19:04:00Z"
+      }
     ]
   },
   "aurora": {
