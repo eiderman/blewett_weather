@@ -20,7 +20,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory .
 ## Design Decisions & Visual Style
 
 ### Artwork & Color E-Ink Reuse
-- **Style:** Weather and night-sky tiles (`assets/icons/*.jpg`, `480×360`) use a **simplified antique grandfather-clock celestial dial / vintage woodblock-engraving** style—avoid both flat/cartoony SVGs and busy mountain landscapes.
+- **Style:** Weather and night-sky tiles (`assets/icons/*.jpg`, `480×360`) use a **simplified antique grandfather-clock celestial dial / vintage woodblock-engraving** style—avoid both flat/cartoony SVGs and busy mountain landscapes. Full generation prompts and the day/night color-grading recipe live in `assets/prompts.md`.
 - **E-ink & small-screen legibility:** Assets are reused on a **Spectra color e-ink display** and mobile screens. Prefer bold, simplified forms (fewer/larger snowflakes, wider/less-dense rain streaks) and clean colors that won't wash out under dithering.
 - **Shared day/night geometry:** Non-celestial weather (`cloudy`, `snow`, `rain`, `fog`, `mix`, `storm`) shares one base engraving color-graded into **bright desaturated silver-gray for day** (avoid blue skies on cloudy/precip days) and **deep midnight-navy for night** (preserving crisp white precip and gold lightning).
 - **No "Day" / "Night" text pills on tiles:** The artwork and color tone must make day vs. night obvious on their own.
