@@ -5,14 +5,6 @@
       {
         "dust": 0.0,
         "ozone": 79.0,
-        "pm10": 2.3,
-        "pm2_5": 1.7,
-        "time_utc": "2026-12-28T00:00:00Z",
-        "us_aqi": 36.0
-      },
-      {
-        "dust": 0.0,
-        "ozone": 79.0,
         "pm10": 2.0,
         "pm2_5": 1.5,
         "time_utc": "2026-12-28T01:00:00Z",
@@ -193,12 +185,20 @@
         "pm2_5": 2.5,
         "time_utc": "2026-12-28T23:00:00Z",
         "us_aqi": 31.0
+      },
+      {
+        "dust": 0.0,
+        "ozone": 70.0,
+        "pm10": 3.3,
+        "pm2_5": 2.5,
+        "time_utc": "2026-12-29T00:00:00Z",
+        "us_aqi": 31.0
       }
     ],
-    "observed_at_utc": "2026-12-28T00:00:00Z",
+    "observed_at_utc": "2026-12-28T01:00:00Z",
     "ozone": 79.0,
-    "pm10": 2.3,
-    "pm2_5": 1.7,
+    "pm10": 2.0,
+    "pm2_5": 1.5,
     "us_aqi": 36.0
   },
   "alerts": {
@@ -298,7 +298,7 @@
     "current_g_scale": 0,
     "current_g_text": "none",
     "feed_errors": {},
-    "fetched_at_utc": "2026-12-28T00:58:13Z",
+    "fetched_at_utc": "2026-12-28T01:00:12Z",
     "forecast_g_scale_max": 0,
     "forecast_kp_max": 2.33,
     "kp_forecast": [
@@ -423,7 +423,7 @@
       }
     ],
     "observed_kp": 0.0,
-    "observed_kp_time_utc": "2026-12-28T00:54:00Z",
+    "observed_kp_time_utc": "2026-12-28T00:56:00Z",
     "ovation": {
       "forecast_time_utc": "2026-12-28T01:55:00Z",
       "north_horizon_max_probability": 0,
@@ -433,12 +433,12 @@
       "site_lon_360": 239
     },
     "solar_wind": {
-      "bt_nt": 4.26,
-      "bz_gsm_nt": -0.87,
-      "density_p_cm3": 1.83,
-      "observed_at_utc": "2026-12-28T00:54:00Z",
+      "bt_nt": 4.25,
+      "bz_gsm_nt": 0.17,
+      "density_p_cm3": 1.84,
+      "observed_at_utc": "2026-12-28T00:56:00Z",
       "source": "SOLAR1",
-      "speed_kms": 405.2
+      "speed_kms": 402.8
     }
   },
   "current": {
@@ -2282,7 +2282,7 @@
   },
   "meta": {
     "cadence_minutes": 60,
-    "generated_at_utc": "2026-12-28T00:58:13Z"
+    "generated_at_utc": "2026-12-28T01:00:12Z"
   },
   "mountain_pass": null,
   "schema_version": "1.0",
@@ -2338,73 +2338,73 @@
   },
   "source_status": {
     "astronomy": {
-      "data_timestamp_utc": "2026-12-28T00:54:00Z",
+      "data_timestamp_utc": "2026-12-28T00:56:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-28T00:58:13Z",
+      "fetched_at_utc": "2026-12-28T01:00:12Z",
       "status": "ok",
       "sub_sources": {}
     },
     "cwop": {
       "data_timestamp_utc": null,
       "error": "No observations returned by NWS/MADIS",
-      "fetched_at_utc": "2026-12-28T00:58:13Z",
+      "fetched_at_utc": "2026-12-28T01:00:12Z",
       "status": "offline",
       "sub_sources": {}
     },
     "nws": {
       "data_timestamp_utc": "2026-12-27T23:02:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-28T00:58:13Z",
+      "fetched_at_utc": "2026-12-28T01:00:12Z",
       "status": "ok",
       "sub_sources": {
         "alerts:WAZ048": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         },
         "alerts:WAZ523": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ048": {
           "data_timestamp_utc": "2026-12-27T21:53:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ523": {
           "data_timestamp_utc": "2026-12-27T23:02:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         }
       }
     },
     "open_meteo": {
-      "data_timestamp_utc": "2026-12-28T00:45:00Z",
-      "error": null,
-      "fetched_at_utc": "2026-12-28T00:58:13Z",
-      "status": "ok",
+      "data_timestamp_utc": "2026-12-28T01:00:00Z",
+      "error": "forecast: TimeoutError",
+      "fetched_at_utc": "2026-12-28T01:00:12Z",
+      "status": "degraded",
       "sub_sources": {
         "air_quality": {
-          "data_timestamp_utc": "2026-12-28T00:00:00Z",
+          "data_timestamp_utc": "2026-12-28T01:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast": {
           "data_timestamp_utc": "2026-12-28T00:45:00Z",
-          "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
-          "status": "ok",
+          "error": "TimeoutError",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
+          "status": "stale",
           "sub_sources": {}
         }
       }
@@ -2412,20 +2412,20 @@
     "snotel": {
       "data_timestamp_utc": "2026-12-28T00:00:00Z",
       "error": "daily: SNOTEL DB update failed (using cached SQLite): update_history() missing 1 required keyword-only argument: 'user_agent'",
-      "fetched_at_utc": "2026-12-28T00:58:13Z",
+      "fetched_at_utc": "2026-12-28T01:00:12Z",
       "status": "degraded",
       "sub_sources": {
         "daily": {
           "data_timestamp_utc": "2026-12-27T08:00:00Z",
           "error": "SNOTEL DB update failed (using cached SQLite): update_history() missing 1 required keyword-only argument: 'user_agent'",
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "degraded",
           "sub_sources": {}
         },
         "hourly": {
           "data_timestamp_utc": "2026-12-28T00:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-28T00:58:13Z",
+          "fetched_at_utc": "2026-12-28T01:00:12Z",
           "status": "ok",
           "sub_sources": {}
         }
