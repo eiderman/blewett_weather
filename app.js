@@ -217,12 +217,22 @@ const RASTER_ICONS = new Set([
   "clear-day",
   "clear-night",
   "partly-cloudy-day",
+  "partly-cloudy-night",
   "cloudy-day",
   "cloudy-night",
+  "fog-day",
+  "fog-night",
   "rain-day",
   "rain-night",
+  "mix-day",
+  "mix-night",
   "snow-day",
   "snow-night",
+  "storm-day",
+  "storm-night",
+  "aurora-night",
+  "aurora-night-red",
+  "meteor-night",
 ]);
 
 function iconPath(name) {
