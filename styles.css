@@ -175,7 +175,7 @@ body {
 .error-panel {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.5rem);
+  bottom: calc(100% + 0.5rem);
   width: min(380px, calc(100vw - 1.5rem));
   background: var(--surface);
   border: 2px solid var(--border);
@@ -1126,16 +1126,23 @@ a {
   padding: 0 1rem;
 }
 
-.footer-status {
+.footer-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.footer-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
   font-size: 0.8rem;
   color: var(--text-muted);
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
 }
 
 .status-pills {

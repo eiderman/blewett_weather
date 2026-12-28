@@ -33,31 +33,6 @@
           </svg>
         </button>
 
-        <div class="error-menu-wrap">
-          <button
-            id="error-toggle-btn"
-            type="button"
-            class="icon-btn error-btn"
-            aria-expanded="false"
-            aria-controls="error-panel"
-            title="Source status and errors"
-          >
-            <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M10 2 L19 17 H1 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <line x1="10" y1="7.5" x2="10" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <circle cx="10" cy="14.6" r="1.1" fill="currentColor"/>
-            </svg>
-            <span id="error-count" class="error-count">0</span>
-          </button>
-          <div id="error-panel" class="error-panel hidden" role="region" aria-label="Source errors and status">
-            <div class="error-panel-head">
-              <strong>Source Health &amp; Errors</strong>
-              <button id="error-close-btn" type="button" class="close-btn" aria-label="Close">&times;</button>
-            </div>
-            <div id="error-panel-body" class="error-panel-body"></div>
-          </div>
-        </div>
-
         <div class="unit-toggle" role="group" aria-label="Temperature and measurement units">
           <button id="unit-imperial" type="button" class="unit-btn active" data-unit="imperial">&deg;F</button>
           <button id="unit-metric" type="button" class="unit-btn" data-unit="metric">&deg;C</button>
@@ -117,7 +92,33 @@
   </main>
 
   <footer class="site-footer">
-    <div id="footer-status" class="footer-status"></div>
+    <div class="footer-row">
+      <div id="footer-status" class="footer-status"></div>
+      <div class="error-menu-wrap">
+        <button
+          id="error-toggle-btn"
+          type="button"
+          class="icon-btn error-btn"
+          aria-expanded="false"
+          aria-controls="error-panel"
+          title="Source status and errors"
+        >
+          <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 2 L19 17 H1 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="10" y1="7.5" x2="10" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="10" cy="14.6" r="1.1" fill="currentColor"/>
+          </svg>
+          <span id="error-count" class="error-count">0</span>
+        </button>
+        <div id="error-panel" class="error-panel hidden" role="region" aria-label="Source errors and status">
+          <div class="error-panel-head">
+            <strong>Source Health &amp; Errors</strong>
+            <button id="error-close-btn" type="button" class="close-btn" aria-label="Close">&times;</button>
+          </div>
+          <div id="error-panel-body" class="error-panel-body"></div>
+        </div>
+      </div>
+    </div>
   </footer>
 
   <script type="module" src="./app.js"></script>
