@@ -326,8 +326,12 @@ body {
   letter-spacing: 0.03em;
   border: 1px solid transparent;
   max-width: 100%;
+  white-space: nowrap;
+}
+
+.zone-box .badge {
   white-space: normal;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .badge-ok {
