@@ -332,6 +332,19 @@ body {
   border-color: var(--s6-green);
 }
 
+.badge-soft-good {
+  background: var(--surface);
+  color: #4b7c5e;
+  border-color: #c5dfd0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge-soft-good {
+    color: #86b89a;
+    border-color: #294235;
+  }
+}
+
 .badge-blue {
   background: var(--opp-blue-bg);
   color: var(--s6-blue);
@@ -386,6 +399,11 @@ body {
 .alert-card.tone-hazard.sev-minor {
   border-color: var(--s6-yellow);
   background: var(--haz-warn-bg);
+}
+
+.alert-card.tone-hazard.sev-info {
+  border-color: var(--s6-blue);
+  background: var(--opp-blue-bg);
 }
 
 .alert-card.tone-opportunity {
@@ -456,50 +474,73 @@ body {
 }
 
 .current-hero {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  min-height: 205px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: var(--surface-alt);
-  border-radius: 10px;
-  padding: 0.9rem;
-  border: 1px solid var(--border);
+  background: #0f172a;
 }
 
-.hero-top {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.hero-art {
-  width: 84px;
-  height: 60px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
+.hero-bg-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
 }
 
-.hero-temp {
-  font-size: 2.55rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
+.hero-overlay-top {
+  position: relative;
+  z-index: 2;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0));
 }
 
 .hero-desc {
-  font-size: 0.94rem;
-  font-weight: 600;
-  margin-top: 0.25rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.hero-overlay-bottom {
+  position: relative;
+  z-index: 2;
+  padding: 0.75rem 0.85rem;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.82) 55%, rgba(15, 23, 42, 0));
+  color: #ffffff;
+}
+
+.hero-temp {
+  font-size: 2.85rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
 }
 
 .hero-sub {
-  margin-top: 0.65rem;
+  margin-top: 0.45rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
-  font-size: 0.82rem;
-  color: var(--text-muted);
+  gap: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+}
+
+.hero-overlay-top .source-tag {
+  color: #e2e8f0;
+  opacity: 0.88;
 }
 
 .metrics-grid {
@@ -536,14 +577,20 @@ body {
   font-weight: 700;
 }
 
-.moon-metric-row {
+.moon-metric-row,
+.wind-metric-row {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   font-size: 0.98rem;
 }
 
-.moon-icon {
+.wind-metric-row {
+  font-size: 1.15rem;
+}
+
+.moon-icon,
+.compass-icon {
   flex-shrink: 0;
   display: block;
 }
@@ -554,26 +601,42 @@ body {
 }
 
 .source-tag {
-  font-size: 0.66rem;
-  font-weight: 700;
+  font-size: 0.64rem;
+  font-weight: 600;
   text-transform: uppercase;
-  padding: 0.05rem 0.35rem;
-  border-radius: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  letter-spacing: 0.03em;
   color: var(--text-muted);
+  opacity: 0.72;
+  white-space: nowrap;
 }
 
 .source-tag.is-fallback {
-  border-color: var(--s6-yellow);
-  color: #997400;
-  background: var(--haz-warn-bg);
+  opacity: 0.6;
 }
 
+/* Wind gust & Kp color classes */
+.wind-calm { color: var(--text-muted); }
+.wind-breezy { color: #0284c7; font-weight: 600; }
+.wind-gusty { color: #b45309; font-weight: 700; }
+.wind-windy { color: #ea580c; font-weight: 700; }
+.wind-strong { color: #dc2626; font-weight: 800; }
+
 @media (prefers-color-scheme: dark) {
-  .source-tag.is-fallback {
-    color: var(--s6-yellow);
-  }
+  .wind-breezy { color: #38bdf8; }
+  .wind-gusty { color: #fbbf24; }
+  .wind-windy { color: #fb923c; }
+  .wind-strong { color: #f87171; }
+}
+
+.kp-quiet { color: var(--text-muted); }
+.kp-active-txt { color: #b45309; font-weight: 700; }
+.kp-g1-txt { color: #16a34a; font-weight: 800; }
+.kp-storm-txt { color: #dc2626; font-weight: 800; }
+
+@media (prefers-color-scheme: dark) {
+  .kp-active-txt { color: #fbbf24; }
+  .kp-g1-txt { color: #4ade80; }
+  .kp-storm-txt { color: #f87171; }
 }
 
 /* 48-Hour Meteogram Chart */
@@ -614,6 +677,16 @@ body {
 .hourly-chart-wrap {
   width: 100%;
   overflow-x: auto;
+}
+
+.gust-legend {
+  margin-top: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  color: var(--text-muted);
 }
 
 .meteogram-svg {
@@ -657,14 +730,35 @@ body {
 }
 
 .chart-precip-label {
-  fill: #2563eb;
+  fill: #4f86a1;
   font-size: 10px;
   font-weight: 700;
 }
 
 @media (prefers-color-scheme: dark) {
   .chart-precip-label {
-    fill: #60a5fa;
+    fill: #9cc9de;
+  }
+}
+
+.chart-day-band {
+  fill: #f59e0b;
+  fill-opacity: 0.075;
+}
+
+.chart-night-band {
+  fill: #1e3a8a;
+  fill-opacity: 0.085;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chart-day-band {
+    fill: #f59e0b;
+    fill-opacity: 0.06;
+  }
+  .chart-night-band {
+    fill: #020617;
+    fill-opacity: 0.42;
   }
 }
 
@@ -922,6 +1016,64 @@ body {
 }
 
 /* Night Sky & Aurora Tab */
+.three-night-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(190px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.night-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.night-card.is-highlight {
+  border-color: var(--s6-green);
+  background: var(--opp-bg);
+}
+
+.night-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.night-card-window {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.night-card-kp {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-top: 0.15rem;
+}
+
+.night-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.night-meteor-pill {
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  background: var(--opp-blue-bg);
+  border: 1px solid var(--s6-blue);
+  font-size: 0.78rem;
+}
+
 .nightsky-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

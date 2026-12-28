@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Flood alert">
+  <rect width="32" height="32" rx="6" fill="#1D4E89"/>
+  <path d="M5 13 Q9 9 13 13 T21 13 T27 13" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M5 19 Q9 15 13 19 T21 19 T27 19" fill="none" stroke="#93C5FD" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M5 25 Q9 21 13 25 T21 25 T27 25" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
