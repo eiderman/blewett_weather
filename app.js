@@ -828,47 +828,45 @@ function astroMarkerGlyph(x, y, kind) {
 }
 
 function buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH) {
-  // Collect all sunrise & sunset transitions (including just before tMin) to determine initial day/night state
+  // Use open_meteo_daily sunrise/sunset as the single consistent source (matches top-rail sun icons);
+  // fall back to astronomy.sun_moon only if daily forecast has no sun times.
   const events = [];
   for (const d of snapshot?.forecast?.open_meteo_daily || []) {
     if (d.sunrise_utc) events.push({ ms: new Date(d.sunrise_utc).getTime(), isDay: true });
     if (d.sunset_utc) events.push({ ms: new Date(d.sunset_utc).getTime(), isDay: false });
   }
-  const sm = snapshot?.astronomy?.sun_moon;
-  if (sm?.sunrise_utc) events.push({ ms: new Date(sm.sunrise_utc).getTime(), isDay: true });
-  if (sm?.sunset_utc) events.push({ ms: new Date(sm.sunset_utc).getTime(), isDay: false });
+  if (!events.length) {
+    const sm = snapshot?.astronomy?.sun_moon;
+    if (sm?.sunrise_utc) events.push({ ms: new Date(sm.sunrise_utc).getTime(), isDay: true });
+    if (sm?.sunset_utc) events.push({ ms: new Date(sm.sunset_utc).getTime(), isDay: false });
+  }
   events.sort((a, b) => a.ms - b.ms);
   if (!events.length) return "";
 
-  // Deduplicate identical timestamps
+  // Collapse any consecutive same-state events so duplicate sources can never invert bands
   const unique = [];
   for (const ev of events) {
-    if (!unique.length || Math.abs(ev.ms - unique[unique.length - 1].ms) > 60000) {
+    if (!unique.length || unique[unique.length - 1].isDay !== ev.isDay) {
       unique.push(ev);
     }
   }
 
-  let curIsDay = false;
+  let curIsDay = unique[0].ms > tMin ? !unique[0].isDay : unique[0].isDay;
   for (const ev of unique) {
     if (ev.ms <= tMin) curIsDay = ev.isDay;
     else break;
   }
-  // If all known events are after tMin, infer opposite of first event
-  if (unique[0].ms > tMin) {
-    curIsDay = !unique[0].isDay;
-  }
 
-  const cuts = [tMin, ...unique.filter((e) => e.ms > tMin && e.ms < tMax).map((e) => e.ms), tMax];
+  const inRange = unique.filter((e) => e.ms > tMin && e.ms < tMax);
+  const segments = [{ ms: tMin, isDay: curIsDay }, ...inRange, { ms: tMax, isDay: curIsDay }];
   const rects = [];
-  let stateIsDay = curIsDay;
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const x1 = xOf(cuts[i]);
-    const x2 = xOf(cuts[i + 1]);
-    const cls = stateIsDay ? "chart-day-band" : "chart-night-band";
+  for (let i = 0; i < segments.length - 1; i++) {
+    const x1 = xOf(segments[i].ms);
+    const x2 = xOf(segments[i + 1].ms);
+    const cls = segments[i].isDay ? "chart-day-band" : "chart-night-band";
     rects.push(
       `<rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="${tempH}"/>`
     );
-    stateIsDay = !stateIsDay;
   }
   return rects.join("");
 }
