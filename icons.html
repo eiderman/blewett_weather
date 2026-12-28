@@ -177,20 +177,21 @@
 
     function moonPhaseSvg(phaseDays, size = 44) {
       const cycle = 28.0;
-      const f = (((phaseDays ?? 0) % cycle) + cycle) % cycle / cycle;
+      const p = (((phaseDays ?? 0) % cycle) + cycle) % cycle;
+      const f = p / cycle;
       const r = 18;
       const cx = 22;
       const cy = 22;
       const rx = Math.abs(Math.cos(f * 2 * Math.PI)) * r;
       const waxing = f <= 0.5;
       let litPath = "";
-      if (f < 0.02 || f > 0.98) {
+      if (p < 1.0 || p >= 27.0) {
         litPath = "";
-      } else if (Math.abs(f - 0.5) < 0.02) {
+      } else if (p >= 13.0 && p <= 15.0) {
         litPath = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#E6C36A"/>`;
       } else {
         const outerSweep = waxing ? 1 : 0;
-        const innerSweep = (waxing ? f < 0.25 : f > 0.75) ? 0 : 1;
+        const innerSweep = (f < 0.25 || (f > 0.5 && f < 0.75)) ? 0 : 1;
         litPath = `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outerSweep} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z" fill="#E6C36A"/>`;
       }
       return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" role="img" aria-label="Moon phase">
@@ -202,13 +203,13 @@
 
     const moonPhases = [
       { name: "New Moon", days: 0.2 },
-      { name: "Waxing Crescent", days: 3.7 },
-      { name: "First Quarter", days: 7.4 },
-      { name: "Waxing Gibbous", days: 11.1 },
-      { name: "Full Moon", days: 14.8 },
-      { name: "Waning Gibbous", days: 18.5 },
-      { name: "Last Quarter", days: 22.1 },
-      { name: "Waning Crescent", days: 25.8 },
+      { name: "Waxing Crescent", days: 3.5 },
+      { name: "First Quarter", days: 7.0 },
+      { name: "Waxing Gibbous", days: 10.5 },
+      { name: "Full Moon", days: 14.0 },
+      { name: "Waning Gibbous", days: 17.5 },
+      { name: "Last Quarter", days: 21.0 },
+      { name: "Waning Crescent", days: 24.5 },
     ];
     document.getElementById("moon-gallery").innerHTML = moonPhases.map((m) => `
       <div class="moon-sample">

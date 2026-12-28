@@ -581,20 +581,23 @@ function windCompassSvg(directionDeg, size = 24) {
 
 function moonPhaseSvg(phaseDays, size = 34) {
   const cycle = 28.0;
-  const f = ((((phaseDays ?? 0) % cycle) + cycle) % cycle) / cycle;
+  const p = (((phaseDays ?? 0) % cycle) + cycle) % cycle;
+  const f = p / cycle;
   const r = 18;
   const cx = 22;
   const cy = 22;
   const rx = Math.abs(Math.cos(f * 2 * Math.PI)) * r;
   const waxing = f <= 0.5;
   let litPath = "";
-  if (f < 0.02 || f > 0.98) {
+  if (p < 1.0 || p >= 27.0) {
+    // New Moon
     litPath = "";
-  } else if (Math.abs(f - 0.5) < 0.02) {
+  } else if (p >= 13.0 && p <= 15.0) {
+    // Full Moon
     litPath = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#E6C36A"/>`;
   } else {
     const outerSweep = waxing ? 1 : 0;
-    const innerSweep = (waxing ? f < 0.25 : f > 0.75) ? 0 : 1;
+    const innerSweep = f < 0.25 || (f > 0.5 && f < 0.75) ? 0 : 1;
     litPath = `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outerSweep} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z" fill="#E6C36A"/>`;
   }
   return `<svg class="moon-icon" width="${size}" height="${size}" viewBox="0 0 44 44" role="img" aria-label="Moon phase">
