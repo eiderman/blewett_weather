@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Red flag fire weather alert">
+  <rect width="32" height="32" rx="6" fill="#B91C1C"/>
+  <path d="M16 5 C19.5 10 23 13 23 18 C23 22.5 19.9 26 16 26 C12.1 26 9 22.5 9 18 C9 15 10.6 12.6 12.4 10.8 C12.2 13 13.4 14.3 14.5 14.8 C14 11.4 15 8 16 5 Z" fill="#F6C422"/>
+  <path d="M16 14 C17.8 16.5 19 18 19 20.5 C19 22.6 17.7 24 16 24 C14.3 24 13 22.6 13 20.5 C13 18.8 14.2 16.8 16 14 Z" fill="#FFFFFF"/>
+</svg>

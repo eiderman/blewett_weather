@@ -279,6 +279,28 @@ function collectSourceErrors(snapshot) {
       timestamp: snapshot?.aurora?.fetched_at_utc,
     });
   }
+  // Surface modeled fallbacks in the warning flyover rather than cluttering Current Conditions
+  const cur = snapshot?.current || {};
+  const fallbackChecks = [
+    ["Temperature", cur.temperature],
+    ["Wind", cur.wind],
+    ["Snow Depth", cur.snow_depth],
+    ["Rain", cur.rain],
+    ["Precip Today", cur.precip_today],
+    ["Precip Yesterday", cur.precip_yesterday],
+    ["Yesterday Temps", cur.yesterday_temperature],
+  ];
+  for (const [label, metric] of fallbackChecks) {
+    if (metric?.is_fallback) {
+      const srcName = metric.source === "open_meteo" ? "Meteo" : (metric.source || "fallback").toUpperCase();
+      issues.push({
+        source: `${label} (fallback)`,
+        status: "degraded",
+        error: `Using modeled ${srcName} fallback because primary sensor is unavailable.`,
+        timestamp: metric.observed_at_utc,
+      });
+    }
+  }
   return issues;
 }
 
@@ -340,9 +362,37 @@ function renderHeader(snapshot) {
 // Active Alerts (Expanded, with Icons & Opportunity vs Hazard Colors)
 // ---------------------------------------------------------------------------
 
+function alertIconForNws(alert) {
+  const cat = (alert.category || "").toLowerCase();
+  const map = {
+    wind: "alert-wind",
+    winter: "alert-winter",
+    fire: "alert-fire",
+    flood: "alert-flood",
+    heat: "alert-heat",
+    cold: "alert-cold",
+    storm: "alert-storm",
+    fog: "alert-fog",
+    air_quality: "alert-smoke",
+  };
+  if (map[cat]) return iconPath(map[cat]);
+  const ev = (alert.event || "").toLowerCase();
+  if (ev.includes("red flag") || ev.includes("fire")) return iconPath("alert-fire");
+  if (ev.includes("winter") || ev.includes("snow") || ev.includes("blizzard") || ev.includes("ice")) return iconPath("alert-winter");
+  if (ev.includes("wind") || ev.includes("gale")) return iconPath("alert-wind");
+  if (ev.includes("flood")) return iconPath("alert-flood");
+  if (ev.includes("thunderstorm") || ev.includes("tornado")) return iconPath("alert-storm");
+  if (ev.includes("heat")) return iconPath("alert-heat");
+  if (ev.includes("freeze") || ev.includes("frost") || ev.includes("cold") || ev.includes("chill")) return iconPath("alert-cold");
+  if (ev.includes("fog")) return iconPath("alert-fog");
+  if (ev.includes("air quality") || ev.includes("smoke")) return iconPath("alert-smoke");
+  return iconPath("alert-warning");
+}
+
 function alertIconForSynthetic(alert) {
   if (alert.category === "aurora") return iconPath("alert-aurora");
   if (alert.category === "meteor_shower") return iconPath("alert-meteor");
+  if (alert.category === "wind") return iconPath("alert-wind");
   if (alert.category === "heat_solar") return iconPath("alert-heat");
   if (alert.category === "air_quality") return iconPath("alert-smoke");
   return iconPath("alert-warning");
@@ -383,7 +433,7 @@ function renderAlerts(snapshot) {
 
     cards.push(`
       <article class="alert-card tone-hazard ${escapeHtml(sevClass)}">
-        <img class="alert-icon" src="${iconPath("alert-warning")}" alt="NWS Alert">
+        <img class="alert-icon" src="${alertIconForNws(alert)}" alt="${escapeHtml(alert.event || "NWS Alert")}">
         <div>
           <div class="alert-head">
             <h3 class="alert-title">${escapeHtml(alert.event || "NWS Alert")}</h3>
@@ -410,9 +460,11 @@ function renderAlerts(snapshot) {
         ? alert.severity === "prime"
           ? "badge-ok"
           : "badge-blue"
-        : alert.severity === "watch"
+        : alert.severity === "warning" || alert.severity === "watch"
           ? "badge-err"
-          : "badge-warn";
+          : alert.severity === "info"
+            ? "badge-blue"
+            : "badge-warn";
     const validText = [
       alert.valid_from_utc ? `From ${fmtDateTime(alert.valid_from_utc, tz)}` : null,
       alert.valid_until_utc ? `Until ${fmtDateTime(alert.valid_until_utc, tz)}` : null,
@@ -453,9 +505,48 @@ function renderAlerts(snapshot) {
 
 function sourceTagHtml(source, isFallback) {
   if (!source) return "";
-  const label = source === "open_meteo" ? "Open-Meteo" : source.toUpperCase();
-  const suffix = isFallback ? " · fallback" : "";
-  return `<span class="source-tag ${isFallback ? "is-fallback" : ""}">${escapeHtml(label + suffix)}</span>`;
+  const label = source === "open_meteo" ? "Meteo" : source.toUpperCase();
+  const fullName = source === "open_meteo" ? "Open-Meteo" : source.toUpperCase();
+  const title = isFallback ? `${fullName} (modeled fallback)` : fullName;
+  return `<span class="source-tag" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+}
+
+function windGustInfo(gustMps) {
+  if (gustMps == null) return { mph: 0, term: "", cls: "wind-calm", barColor: "transparent" };
+  const mph = mpsToMph(gustMps);
+  if (mph >= 40) return { mph, term: "Strong", cls: "wind-strong", barColor: "#dc2626" };
+  if (mph >= 35) return { mph, term: "Very Windy", cls: "wind-strong", barColor: "#dc2626" };
+  if (mph >= 25) return { mph, term: "Windy", cls: "wind-windy", barColor: "#ea580c" };
+  if (mph >= 20) return { mph, term: "Gusty", cls: "wind-gusty", barColor: "#d97706" };
+  if (mph >= 15) return { mph, term: "Breezy", cls: "wind-breezy", barColor: "#0284c7" };
+  return { mph, term: "", cls: "wind-calm", barColor: "transparent" };
+}
+
+function kpStyle(kp) {
+  if (kp == null) return { cls: "kp-quiet", label: "—", barCls: "" };
+  if (kp >= 6) return { cls: "kp-storm-txt", label: "Strong Storm", barCls: "kp-storm" };
+  if (kp >= 5) return { cls: "kp-g1-txt", label: "G1 Storm", barCls: "kp-active" };
+  if (kp >= 4) return { cls: "kp-active-txt", label: "Active", barCls: "kp-active" };
+  return { cls: "kp-quiet", label: "Quiet", barCls: "" };
+}
+
+function findTonightPeakKp(snapshot) {
+  const aurora = snapshot?.aurora;
+  const astro = snapshot?.astronomy;
+  if (!aurora?.kp_forecast?.length) return null;
+  const win = astro?.upcoming_darkness_windows?.[0] || astro?.sun_moon?.darkness_window;
+  if (!win) return null;
+  const wStart = new Date(win.start_utc).getTime();
+  const wEnd = new Date(win.end_utc).getTime();
+  let best = null;
+  for (const pt of aurora.kp_forecast) {
+    const t0 = new Date(pt.time_utc).getTime();
+    const t1 = t0 + 3 * 3600 * 1000;
+    if (t0 < wEnd && t1 > wStart) {
+      if (!best || pt.kp > best.kp) best = pt;
+    }
+  }
+  return best;
 }
 
 function isCurrentlyNight(snapshot) {
@@ -469,10 +560,23 @@ function isCurrentlyNight(snapshot) {
 
 function aqiCategory(aqi) {
   if (aqi == null) return { label: "—", cls: "badge-muted" };
-  if (aqi <= 50) return { label: "Good", cls: "badge-ok" };
+  if (aqi <= 50) return { label: "Good", cls: "badge-soft-good" };
   if (aqi <= 100) return { label: "Moderate", cls: "badge-warn" };
   if (aqi <= 150) return { label: "USG", cls: "badge-warn" };
   return { label: "Unhealthy", cls: "badge-err" };
+}
+
+function windCompassSvg(directionDeg, size = 24) {
+  const hasDir = directionDeg != null && !Number.isNaN(Number(directionDeg));
+  if (!hasDir) return "";
+  // Meteorological wind direction is where wind comes FROM; arrow points where wind blows TO (deg + 180)
+  const rot = (Number(directionDeg) + 180) % 360;
+  return `<svg class="compass-icon" width="${size}" height="${size}" viewBox="0 0 24 24" role="img" aria-label="Wind from ${Math.round(directionDeg)}°">
+    <g transform="rotate(${rot.toFixed(1)} 12 12)">
+      <line x1="12" y1="19" x2="12" y2="7" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+      <polygon points="12,3.5 7.5,11 12,9.2 16.5,11" fill="var(--accent)"/>
+    </g>
+  </svg>`;
 }
 
 function moonPhaseSvg(phaseDays, size = 34) {
@@ -501,6 +605,7 @@ function moonPhaseSvg(phaseDays, size = 34) {
 }
 
 function renderCurrent(snapshot) {
+  const tz = fmtTz(snapshot);
   const cur = snapshot.current;
   const snowpack = snapshot.snowpack;
   const aq = snapshot.air_quality;
@@ -510,11 +615,21 @@ function renderCurrent(snapshot) {
 
   const windSpeed = fmtSpeed(cur.wind?.speed);
   const windDir = cur.wind?.direction_cardinal ? ` ${cur.wind.direction_cardinal}` : "";
-  const gusts = cur.wind?.gusts != null ? `Gusts ${fmtSpeed(cur.wind.gusts)}` : "No gusts reported";
+  const windInfo = windGustInfo(cur.wind?.gusts, cur.temperature?.value);
+  const gustsText =
+    cur.wind?.gusts != null
+      ? `Gusts ${fmtSpeed(cur.wind.gusts)}${windInfo.term ? ` (${windInfo.term})` : ""}`
+      : "No gusts reported";
 
+  const snowDepthM = cur.snow_depth?.value;
+  const histDepth = snowpack?.historical_comparison?.snow_depth;
   const snowDelta24 = snowpack?.deltas?.snow_depth_24h;
-  const snowDeltaStr =
-    snowDelta24 != null ? `24h change: ${fmtSnowDepth(snowDelta24, true)}` : "Observed snowpack";
+  let snowDetail = "Observed snowpack";
+  if (snowDepthM != null && snowDepthM > 0 && histDepth?.percent_of_median != null) {
+    snowDetail = `${Math.round(histDepth.percent_of_median)}% of median (${fmtSnowDepth(histDepth.median)})`;
+  } else if (snowDelta24 != null) {
+    snowDetail = `24h change: ${fmtSnowDepth(snowDelta24, true)}`;
+  }
 
   const yMin = cur.yesterday_temperature?.min;
   const yMax = cur.yesterday_temperature?.max;
@@ -524,28 +639,22 @@ function renderCurrent(snapshot) {
 
   const metrics = [
     {
-      label: "Wind",
+      label: "Wind / Gusts",
       tag: sourceTagHtml(cur.wind?.source, cur.wind?.is_fallback),
-      value: `${windSpeed}${windDir}`,
-      detail: gusts,
+      valueHtml: `<div class="wind-metric-row">${windCompassSvg(cur.wind?.direction, 22)}<span class="${windInfo.cls}">${escapeHtml(windSpeed + windDir)}</span></div>`,
+      detail: gustsText,
     },
     {
       label: "Snow Depth",
       tag: sourceTagHtml(cur.snow_depth?.source, cur.snow_depth?.is_fallback),
-      value: fmtSnowDepth(cur.snow_depth?.value),
-      detail: snowDeltaStr,
+      value: fmtSnowDepth(snowDepthM),
+      detail: snowDetail,
     },
     {
       label: "Precip Today",
       tag: sourceTagHtml(cur.precip_today?.source, cur.precip_today?.is_fallback),
       value: fmtPrecipMm(cur.precip_today?.value),
       detail: `Yesterday: ${fmtPrecipMm(cur.precip_yesterday?.value)}`,
-    },
-    {
-      label: "Water Year",
-      tag: sourceTagHtml(cur.water_year_precip?.source, cur.water_year_precip?.is_fallback),
-      value: fmtPrecipMm(cur.water_year_precip?.value),
-      detail: "Oct 1 – present",
     },
     {
       label: "Yesterday L / H",
@@ -555,12 +664,27 @@ function renderCurrent(snapshot) {
     },
     {
       label: "UV & Solar",
-      tag: `<span class="source-tag">Open-Meteo</span>`,
+      tag: sourceTagHtml("open_meteo", false),
       value: cur.uv_index != null ? `UV ${cur.uv_index.toFixed(1)}` : "—",
       detail:
         cur.shortwave_radiation != null ? `${Math.round(cur.shortwave_radiation)} W/m²` : "Solar radiation",
     },
   ];
+
+  // Tonight's peak Kp prediction tile
+  const tonightPeakKp = findTonightPeakKp(snapshot);
+  if (tonightPeakKp || snapshot.aurora?.observed_kp != null) {
+    const kpVal = tonightPeakKp ? tonightPeakKp.kp : snapshot.aurora.observed_kp;
+    const ks = kpStyle(kpVal);
+    metrics.push({
+      label: "Tonight's Aurora",
+      tag: `<span class="source-tag">${escapeHtml(ks.label)}</span>`,
+      valueHtml: `<span class="${ks.cls}">Kp ${kpVal.toFixed(1)}</span>`,
+      detail: tonightPeakKp
+        ? `Peak around ${fmtTime(tonightPeakKp.time_utc, tz, { hour: "numeric" })}`
+        : "Current observed Kp",
+    });
+  }
 
   if (aq) {
     metrics.push({
@@ -577,36 +701,25 @@ function renderCurrent(snapshot) {
       label: "Moon Phase",
       tag: `<span class="source-tag">${Math.round(sm.moon_illumination_pct)}% lit</span>`,
       valueHtml: `<div class="moon-metric-row">${moonPhaseSvg(sm.moon_phase_days, 32)}<span>${escapeHtml(sm.moon_phase_name)}</span></div>`,
-      detail: sm.moonrise_utc ? `Rise ${fmtTime(sm.moonrise_utc, fmtTz(snapshot))}` : "",
+      detail: sm.moonrise_utc ? `Rise ${fmtTime(sm.moonrise_utc, tz)}` : "",
     });
   }
 
   document.getElementById("current-section").innerHTML = `
     <div class="current-grid">
       <div class="current-hero">
-        <div class="hero-top">
-          <img class="hero-art" src="${heroIcon}" alt="${escapeHtml(cur.weather_description || "Current weather")}">
-          <div>
-            <div class="hero-temp">${fmtTemp(cur.temperature?.value, 1)}</div>
-            <div class="hero-desc">${escapeHtml(cur.weather_description || wmoShortLabel(cur.weather_code))}</div>
-          </div>
-        </div>
-        <div class="hero-sub">
-          <span>Feels like <strong>${fmtTemp(cur.apparent_temperature?.value, 1)}</strong></span>
-          ${cur.relative_humidity != null ? `<span>RH ${Math.round(cur.relative_humidity)}%</span>` : ""}
-          ${cur.dew_point != null ? `<span>Dew ${fmtTemp(cur.dew_point, 0)}</span>` : ""}
+        <img class="hero-bg-art" src="${heroIcon}" alt="${escapeHtml(cur.weather_description || "Current weather")}">
+        <div class="hero-overlay-top">
+          <div class="hero-desc">${escapeHtml(cur.weather_description || wmoShortLabel(cur.weather_code))}</div>
           ${sourceTagHtml(cur.temperature?.source, cur.temperature?.is_fallback)}
-          ${
-            cur.cwop_status
-              ? `<span class="badge ${
-                  cur.cwop_status === "active"
-                    ? "badge-ok"
-                    : cur.cwop_status === "stale"
-                      ? "badge-warn"
-                      : "badge-muted"
-                }">CWOP ${escapeHtml(cur.cwop_status)}</span>`
-              : ""
-          }
+        </div>
+        <div class="hero-overlay-bottom">
+          <div class="hero-temp">${fmtTemp(cur.temperature?.value, 1)}</div>
+          <div class="hero-sub">
+            <span>Feels like <strong>${fmtTemp(cur.apparent_temperature?.value, 1)}</strong></span>
+            ${cur.relative_humidity != null ? `<span>RH ${Math.round(cur.relative_humidity)}%</span>` : ""}
+            ${cur.dew_point != null ? `<span>Dew ${fmtTemp(cur.dew_point, 0)}</span>` : ""}
+          </div>
         </div>
       </div>
       <div class="metrics-grid">
@@ -701,14 +814,60 @@ function collectAstroMarkers(snapshot, tMin, tMax) {
 function astroMarkerGlyph(x, y, kind) {
   const isSun = kind === "sunrise" || kind === "sunset";
   const isUp = kind === "sunrise" || kind === "moonrise";
-  const color = isSun ? "#d97706" : "#3b82f6";
-  const icon = isSun
-    ? `<circle cx="${(x - 4).toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${color}"/>`
-    : `<path d="M ${(x - 2.2).toFixed(1)} ${(y - 3.4).toFixed(1)} A 3.6 3.6 0 1 0 ${(x - 2.2).toFixed(1)} ${(y + 3.4).toFixed(1)} A 2.6 2.6 0 1 1 ${(x - 2.2).toFixed(1)} ${(y - 3.4).toFixed(1)} Z" fill="${color}"/>`;
-  const arrow = isUp
-    ? `<path d="M ${(x + 4.5).toFixed(1)} ${(y + 3.2).toFixed(1)} L ${(x + 4.5).toFixed(1)} ${(y - 3.2).toFixed(1)} M ${(x + 2.2).toFixed(1)} ${(y - 1.0).toFixed(1)} L ${(x + 4.5).toFixed(1)} ${(y - 3.3).toFixed(1)} L ${(x + 6.8).toFixed(1)} ${(y - 1.0).toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`
-    : `<path d="M ${(x + 4.5).toFixed(1)} ${(y - 3.2).toFixed(1)} L ${(x + 4.5).toFixed(1)} ${(y + 3.2).toFixed(1)} M ${(x + 2.2).toFixed(1)} ${(y + 1.0).toFixed(1)} L ${(x + 4.5).toFixed(1)} ${(y + 3.3).toFixed(1)} L ${(x + 6.8).toFixed(1)} ${(y + 1.0).toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return `<g><title>${isSun ? (isUp ? "Sunrise" : "Sunset") : isUp ? "Moonrise" : "Moonset"}</title>${icon}${arrow}</g>`;
+  const label = isSun ? (isUp ? "Sunrise" : "Sunset") : isUp ? "Moonrise" : "Moonset";
+  const emoji = isSun ? "☀" : "🌙";
+  const arrow = isUp ? "↑" : "↓";
+  const color = isSun ? "#d97706" : "#2563eb";
+  return `<g>
+    <title>${label}</title>
+    <text x="${(x - 1).toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" font-size="14" fill="${color}" font-weight="700">${emoji}${arrow}</text>
+  </g>`;
+}
+
+function buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH) {
+  // Collect all sunrise & sunset transitions (including just before tMin) to determine initial day/night state
+  const events = [];
+  for (const d of snapshot?.forecast?.open_meteo_daily || []) {
+    if (d.sunrise_utc) events.push({ ms: new Date(d.sunrise_utc).getTime(), isDay: true });
+    if (d.sunset_utc) events.push({ ms: new Date(d.sunset_utc).getTime(), isDay: false });
+  }
+  const sm = snapshot?.astronomy?.sun_moon;
+  if (sm?.sunrise_utc) events.push({ ms: new Date(sm.sunrise_utc).getTime(), isDay: true });
+  if (sm?.sunset_utc) events.push({ ms: new Date(sm.sunset_utc).getTime(), isDay: false });
+  events.sort((a, b) => a.ms - b.ms);
+  if (!events.length) return "";
+
+  // Deduplicate identical timestamps
+  const unique = [];
+  for (const ev of events) {
+    if (!unique.length || Math.abs(ev.ms - unique[unique.length - 1].ms) > 60000) {
+      unique.push(ev);
+    }
+  }
+
+  let curIsDay = false;
+  for (const ev of unique) {
+    if (ev.ms <= tMin) curIsDay = ev.isDay;
+    else break;
+  }
+  // If all known events are after tMin, infer opposite of first event
+  if (unique[0].ms > tMin) {
+    curIsDay = !unique[0].isDay;
+  }
+
+  const cuts = [tMin, ...unique.filter((e) => e.ms > tMin && e.ms < tMax).map((e) => e.ms), tMax];
+  const rects = [];
+  let stateIsDay = curIsDay;
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const x1 = xOf(cuts[i]);
+    const x2 = xOf(cuts[i + 1]);
+    const cls = stateIsDay ? "chart-day-band" : "chart-night-band";
+    rects.push(
+      `<rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="${tempH}"/>`
+    );
+    stateIsDay = !stateIsDay;
+  }
+  return rects.join("");
 }
 
 function renderHourlyChart(snapshot) {
@@ -759,24 +918,30 @@ function renderHourlyChart(snapshot) {
   const hasRain = maxRainMm > 0;
   const hasAnyPrecip = hasSnow || hasRain;
 
-  // Layout: Top Temperature Panel + Separated Bottom Precip Panel sharing X axis
+  // Layout: Top Temperature Panel + Bottom Precip Panel + Sleek Wind Gust Ribbon
   const W = 920;
-  const H = 292;
+  const H = 316;
   const padL = 46;
   const padR = 44;
-  const padT = 30;
+  const padT = 36;
   const tempH = 152;
   const gapY = 18;
   const precipTop = padT + tempH + gapY;
-  const precipH = 60;
+  const precipH = 58;
   const precipBottom = precipTop + precipH;
+  const windTop = precipBottom + 10;
+  const windH = 10;
+  const windBottom = windTop + windH;
   const plotW = W - padL - padR;
 
   const xOf = (ms) => padL + ((ms - tMin) / tSpan) * plotW;
   const yTempOf = (val) => padT + ((yMax - val) / ySpan) * tempH;
   const barW = Math.max(5, (plotW / hourly.length) * 0.72);
 
-  // Alert colored regions (only alerts/opportunities — no confusing night shading)
+  // Warm daytime tint & cool nighttime tint transitioning at sunrise/sunset
+  const dayNightBands = buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH);
+
+  // Alert colored regions
   const alertRegions = collectChartAlertRegions(snapshot, tMin, tMax);
   const alertBands = alertRegions
     .map((r) => {
@@ -793,25 +958,20 @@ function renderHourlyChart(snapshot) {
       return `
         <rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${w.toFixed(1)}" height="${tempH}"/>
         <line x1="${x1.toFixed(1)}" y1="${padT}" x2="${(x1 + w).toFixed(1)}" y2="${padT}" stroke="${strokeColor}" stroke-width="3"/>
-        <text class="chart-alert-label" x="${(x1 + 4).toFixed(1)}" y="${padT - 15}" fill="${strokeColor}">${escapeHtml(r.label)}</text>
+        <text class="chart-alert-label" x="${(x1 + 4).toFixed(1)}" y="${padT - 22}" fill="${strokeColor}">${escapeHtml(r.label)}</text>
       `;
     })
     .join("");
 
-  // Sunrise / Sunset / Moonrise / Moonset markers with little icons + arrows
+  // Sunrise / Sunset / Moonrise / Moonset emoji icons along top rail (no vertical dashed lines; day/night bands mark transitions)
   const astroMarkers = collectAstroMarkers(snapshot, tMin, tMax);
   let lastMarkerX = -999;
   const astroSvg = astroMarkers
     .map((m) => {
       const x = xOf(m.ms);
-      // Stagger vertically slightly if two markers are very close
-      const yGlyph = x - lastMarkerX < 24 ? padT - 19 : padT - 9;
+      const yGlyph = x - lastMarkerX < 32 ? padT - 23 : padT - 10;
       lastMarkerX = x;
-      const lineColor = m.kind.startsWith("sun") ? "#d97706" : "#3b82f6";
-      return `
-        <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + tempH}" stroke="${lineColor}" stroke-width="1" stroke-dasharray="2 3" stroke-opacity="0.45"/>
-        ${astroMarkerGlyph(x, yGlyph, m.kind)}
-      `;
+      return astroMarkerGlyph(x, yGlyph, m.kind);
     })
     .join("");
 
@@ -864,7 +1024,7 @@ function renderHourlyChart(snapshot) {
       const y = Math.min(precipBottom - 4, yPrecipOf(snowVals[i]));
       const h = precipBottom - y;
       precipBars.push(
-        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#3b82f6"/>`
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#6ba3be"/>`
       );
       if (snowVals[i] === maxSnowMm && maxSnowMm > 0) {
         precipLabels.push(
@@ -875,15 +1035,31 @@ function renderHourlyChart(snapshot) {
       const y = Math.min(precipBottom - 4, yPrecipOf(rainVals[i]));
       const h = precipBottom - y;
       precipBars.push(
-        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#0d9488"/>`
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#2563eb"/>`
       );
       if (rainVals[i] === maxRainMm && maxRainMm > 0) {
         precipLabels.push(
-          `<text class="chart-axis-text" x="${xOf(times[i]).toFixed(1)}" y="${Math.max(precipTop + 10, y - 3).toFixed(1)}" text-anchor="middle" fill="#0d9488">${escapeHtml(fmtPrecipMm(rainVals[i]))}</text>`
+          `<text class="chart-axis-text" x="${xOf(times[i]).toFixed(1)}" y="${Math.max(precipTop + 10, y - 3).toFixed(1)}" text-anchor="middle" fill="#2563eb">${escapeHtml(fmtPrecipMm(rainVals[i]))}</text>`
         );
       }
     }
   });
+
+  // Compact Wind Gust color ribbon (color-coded per hour by NWS gust tier)
+  const segW = plotW / Math.max(hourly.length - 1, 1);
+  const windRibbon = `
+    <text class="chart-axis-text" x="${padL - 7}" y="${(windTop + windH - 1).toFixed(1)}" text-anchor="end">Gusts</text>
+    <rect x="${padL}" y="${windTop}" width="${plotW}" height="${windH}" rx="3" fill="var(--surface-alt)"/>
+    ${hourly
+      .map((pt, i) => {
+        const wi = windGustInfo(pt.wind_gusts, pt.temperature);
+        if (wi.barColor === "transparent") return "";
+        const x = Math.max(padL, xOf(times[i]) - segW / 2);
+        const w = Math.min(padL + plotW - x, segW + 0.5);
+        return `<rect x="${x.toFixed(1)}" y="${windTop}" width="${Math.max(1, w).toFixed(1)}" height="${windH}" fill="${wi.barColor}" fill-opacity="0.82"/>`;
+      })
+      .join("")}
+  `;
 
   const precipMaxLabel = state.unit === "imperial"
     ? `${mmToIn(precipDisplayMaxMm).toFixed(mmToIn(precipDisplayMaxMm) >= 1 ? 1 : 2)}"`
@@ -926,39 +1102,54 @@ function renderHourlyChart(snapshot) {
     }
   });
 
-  // Annotate min & max temperature points
-  let minIdx = -1;
-  let maxIdx = -1;
-  displayTemps.forEach((v, i) => {
+  // Annotate each local day's high & low temperature (first occurrence when flattened at rounded min/max)
+  const dayBuckets = new Map();
+  hourly.forEach((pt, i) => {
+    const v = displayTemps[i];
     if (v == null) return;
-    if (minIdx === -1 || v < displayTemps[minIdx]) minIdx = i;
-    if (maxIdx === -1 || v > displayTemps[maxIdx]) maxIdx = i;
+    const rv = Math.round(v);
+    const dk = localDateKey(pt.time_utc, tz);
+    if (!dk) return;
+    if (!dayBuckets.has(dk)) {
+      dayBuckets.set(dk, { minIdx: i, maxIdx: i, minVal: rv, maxVal: rv, count: 0 });
+    }
+    const b = dayBuckets.get(dk);
+    b.count += 1;
+    if (rv < b.minVal) {
+      b.minVal = rv;
+      b.minIdx = i;
+    }
+    if (rv > b.maxVal) {
+      b.maxVal = rv;
+      b.maxIdx = i;
+    }
   });
 
   const extremes = [];
-  if (maxIdx !== -1) {
-    const x = xOf(times[maxIdx]);
-    const y = yTempOf(displayTemps[maxIdx]);
+  for (const b of dayBuckets.values()) {
+    if (b.count < 6) continue; // only annotate days with a substantial slice of the 48h window
+    const xMax = xOf(times[b.maxIdx]);
+    const yMaxPt = yTempOf(displayTemps[b.maxIdx]);
     extremes.push(
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#ea580c"/>` +
-        `<text class="chart-temp-label" x="${x.toFixed(1)}" y="${Math.max(padT + 12, y - 8).toFixed(1)}" text-anchor="middle">${Math.round(displayTemps[maxIdx])}°</text>`
+      `<circle cx="${xMax.toFixed(1)}" cy="${yMaxPt.toFixed(1)}" r="3.5" fill="#ea580c"/>` +
+        `<text class="chart-temp-label" x="${xMax.toFixed(1)}" y="${Math.max(padT + 12, yMaxPt - 8).toFixed(1)}" text-anchor="middle">${b.maxVal}°</text>`
     );
-  }
-  if (minIdx !== -1 && minIdx !== maxIdx) {
-    const x = xOf(times[minIdx]);
-    const y = yTempOf(displayTemps[minIdx]);
-    extremes.push(
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#ea580c"/>` +
-        `<text class="chart-temp-label" x="${x.toFixed(1)}" y="${Math.min(padT + tempH - 4, y + 15).toFixed(1)}" text-anchor="middle">${Math.round(displayTemps[minIdx])}°</text>`
-    );
+    if (b.minIdx !== b.maxIdx) {
+      const xMin = xOf(times[b.minIdx]);
+      const yMinPt = yTempOf(displayTemps[b.minIdx]);
+      extremes.push(
+        `<circle cx="${xMin.toFixed(1)}" cy="${yMinPt.toFixed(1)}" r="3.5" fill="#2563eb"/>` +
+          `<text class="chart-temp-label" x="${xMin.toFixed(1)}" y="${Math.min(padT + tempH - 4, yMinPt + 15).toFixed(1)}" text-anchor="middle">${b.minVal}°</text>`
+      );
+    }
   }
 
   // Legend
   const legendItems = [
     `<span class="legend-item"><span class="legend-swatch" style="background:#ea580c"></span>Temp</span>`,
     `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>Feels</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#3b82f6"></span>Snow</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#0d9488"></span>Rain</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#6ba3be"></span>Snow</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#2563eb"></span>Rain</span>`,
     `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>Precip %</span>`,
   ];
   if (freezeVal > yMin && freezeVal < yMax) {
@@ -968,6 +1159,7 @@ function renderHourlyChart(snapshot) {
 
   wrap.innerHTML = `
     <svg id="meteogram-svg" class="meteogram-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="48-hour temperature and precipitation forecast">
+      ${dayNightBands}
       ${alertBands}
       ${gridLines.join("")}
       ${astroSvg}
@@ -976,11 +1168,19 @@ function renderHourlyChart(snapshot) {
       ${tempPath ? `<path d="${tempPath}" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
       ${extremes.join("")}
       ${precipPanelSvg}
+      ${windRibbon}
       ${xTicks.join("")}
-      <line id="chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${precipBottom}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2" visibility="hidden"/>
+      <line id="chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${windBottom}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2" visibility="hidden"/>
       <circle id="chart-dot" cx="0" cy="0" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5" visibility="hidden"/>
-      <rect id="chart-hit" x="${padL}" y="${padT}" width="${plotW}" height="${precipBottom - padT}" fill="transparent" style="cursor:crosshair"/>
+      <rect id="chart-hit" x="${padL}" y="${padT}" width="${plotW}" height="${windBottom - padT}" fill="transparent" style="cursor:crosshair"/>
     </svg>
+    <div class="gust-legend">
+      <strong>Gusts:</strong>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#0284c7"></span>Breezy (15–19 mph)</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#d97706"></span>Gusty (20–24 mph)</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#ea580c"></span>Windy (25–34 mph)</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#dc2626"></span>Very Windy / Strong (35+ mph)</span>
+    </div>
   `;
 
   // Wire hover / pointer readout
@@ -1008,6 +1208,11 @@ function renderHourlyChart(snapshot) {
       dot.setAttribute("cy", yTempOf(displayTemps[idx]).toFixed(1));
       dot.setAttribute("visibility", "visible");
     }
+    const ptWind = windGustInfo(pt.wind_gusts, pt.temperature);
+    const windStr =
+      pt.wind_speed != null
+        ? `Wind ${fmtSpeed(pt.wind_speed)}${pt.wind_gusts != null ? ` (G ${fmtSpeed(pt.wind_gusts)}${ptWind.term ? ` · ${ptWind.term}` : ""})` : ""}`
+        : null;
     const parts = [
       fmtDateTime(pt.time_utc, tz),
       `Temp ${fmtTemp(pt.temperature, 0)}`,
@@ -1016,7 +1221,7 @@ function renderHourlyChart(snapshot) {
       pt.snowfall === 0 && pt.precipitation > 0 ? `Rain ${fmtPrecipMm(pt.precipitation)}/hr` : null,
       pt.precipitation_probability != null ? `Precip ${Math.round(pt.precipitation_probability)}%` : null,
       pt.cloud_cover != null ? `Clouds ${Math.round(pt.cloud_cover)}%` : null,
-      pt.wind_speed != null ? `Wind ${fmtSpeed(pt.wind_speed)}` : null,
+      windStr,
     ].filter(Boolean);
     readoutEl.textContent = parts.join(" · ");
   };
@@ -1206,6 +1411,10 @@ function renderVisualForecast(snapshot) {
     const dayIcon = iconPath(`${wmoToIconBase(dayCode, daySnowMm, dayPrecipMm)}-day`);
     const daySnowLabel = fmtSnowfallMm(daySnowMm);
     const dayPrimary = wmoShortLabel(dayCode);
+    const dayGustsMax = buckets.day.length
+      ? Math.max(0, ...buckets.day.map((p) => p.wind_gusts || 0))
+      : day.wind_gusts_max || 0;
+    const dayWindInfo = windGustInfo(dayGustsMax, day.temperature_max);
     const daySecParts = [];
     if (daySnowLabel) {
       daySecParts.push(`Snow ${daySnowLabel}`);
@@ -1213,9 +1422,12 @@ function renderVisualForecast(snapshot) {
       daySecParts.push(`Rain ${fmtPrecipMm(dayPrecipMm)}`);
     } else if (day.precipitation_probability_max != null && day.precipitation_probability_max >= 20) {
       daySecParts.push(`${Math.round(day.precipitation_probability_max)}% precip`);
-    } else if (day.wind_speed_max != null) {
-      daySecParts.push(`Wind ${fmtSpeed(day.wind_speed_max)}`);
     }
+    const dayWindHtml =
+      dayWindInfo.mph >= 20
+        ? `<span class="${dayWindInfo.cls}">${escapeHtml(dayWindInfo.term)} ${escapeHtml(fmtSpeed(dayGustsMax))}</span>`
+        : "";
+    const daySecondaryHtml = [escapeHtml(daySecParts.join(" · ")), dayWindHtml].filter(Boolean).join(" · ") || "—";
 
     // --- NIGHT TILE ---
     const nightSnowMm = buckets.night.length
@@ -1272,7 +1484,7 @@ function renderVisualForecast(snapshot) {
           </div>
           <div class="wx-tile-caption">
             <span class="wx-tile-primary">${escapeHtml(dayPrimary)}</span>
-            <span class="wx-tile-secondary">${escapeHtml(daySecParts.join(" · ") || "—")}</span>
+            <span class="wx-tile-secondary">${daySecondaryHtml}</span>
           </div>
         </article>
 
@@ -1361,7 +1573,7 @@ function renderSnowpack(snapshot) {
           (c) => `
         <div class="metric-box">
           <div class="metric-label"><span>${escapeHtml(c.label)}</span></div>
-          <div class="metric-value">${escapeHtml(c.value)}</div>
+          <div class="metric-value">${c.valueHtml || escapeHtml(c.value)}</div>
           <div class="metric-detail">${escapeHtml(c.detail)}</div>
         </div>
       `
@@ -1405,6 +1617,7 @@ function renderDailyTable(snapshot) {
             .map((d, idx) => {
               const { weekday, monthDay } = fmtDayHeader(d.date, tz);
               const snow = fmtSnowfallMm(d.snowfall_sum);
+              const wi = windGustInfo(d.wind_gusts_max, d.temperature_max);
               return `
               <tr class="${snow ? "row-highlight" : ""}">
                 <td><strong>${idx === 0 ? "Today" : escapeHtml(weekday)}</strong> ${escapeHtml(monthDay)}</td>
@@ -1413,7 +1626,7 @@ function renderDailyTable(snapshot) {
                 <td>${snow ? `<strong>${escapeHtml(snow)}</strong>` : "—"}</td>
                 <td>${d.precipitation_sum > 0 ? fmtPrecipMm(d.precipitation_sum) : "—"}</td>
                 <td>${d.precipitation_probability_max != null ? `${Math.round(d.precipitation_probability_max)}%` : "—"}</td>
-                <td>${fmtSpeed(d.wind_speed_max)} / ${fmtSpeed(d.wind_gusts_max)}</td>
+                <td class="${wi.cls}">${fmtSpeed(d.wind_speed_max)} / ${fmtSpeed(d.wind_gusts_max)}${wi.term ? ` (${escapeHtml(wi.term)})` : ""}</td>
                 <td>${d.uv_index_max != null ? d.uv_index_max.toFixed(1) : "—"}</td>
                 <td>${fmtTime(d.sunrise_utc, tz)} – ${fmtTime(d.sunset_utc, tz)}</td>
               </tr>
@@ -1456,6 +1669,7 @@ function renderHourlyTable(snapshot) {
             .map((pt) => {
               const snow = fmtSnowfallMm(pt.snowfall);
               const hasPrecip = (pt.snowfall || 0) > 0 || (pt.precipitation || 0) > 0;
+              const wi = windGustInfo(pt.wind_gusts, pt.temperature);
               return `
               <tr class="${snow ? "row-highlight" : ""}">
                 <td>${fmtDateTime(pt.time_utc, tz)}</td>
@@ -1465,7 +1679,7 @@ function renderHourlyTable(snapshot) {
                 <td>${pt.cloud_cover != null ? `${Math.round(pt.cloud_cover)}%` : "—"}</td>
                 <td>${snow ? `<strong>${escapeHtml(snow)}</strong>` : "—"}</td>
                 <td>${pt.precipitation > 0 ? fmtPrecipMm(pt.precipitation) : "—"}</td>
-                <td>${fmtSpeed(pt.wind_speed)} / ${fmtSpeed(pt.wind_gusts)}</td>
+                <td class="${wi.cls}">${fmtSpeed(pt.wind_speed)} / ${fmtSpeed(pt.wind_gusts)}${wi.term ? ` (${escapeHtml(wi.term)})` : ""}</td>
                 <td>${hasPrecip && pt.freezing_level_height != null ? fmtElev(pt.freezing_level_height) : "—"}</td>
               </tr>
             `;
@@ -1496,7 +1710,7 @@ function renderNwsZones(snapshot) {
           return `
           <div class="zone-box">
             <div class="zone-box-head">
-              <span>${escapeHtml(z.zone_id)}${z.forecast_office ? ` (${escapeHtml(z.forecast_office)})` : ""}</span>
+              <span>${escapeHtml(z.zone_id)}${z.zone_name ? ` — ${escapeHtml(z.zone_name)}` : ""}${z.forecast_office ? ` (${escapeHtml(z.forecast_office)})` : ""}</span>
               <span class="section-sub">${z.updated_at_utc ? `Updated ${fmtDateTime(z.updated_at_utc, tz)}` : ""}</span>
             </div>
             <div class="table-wrap">
@@ -1558,7 +1772,10 @@ function renderNightSkyTab(snapshot) {
     },
     {
       label: "Observed Kp",
-      value: aurora?.observed_kp != null ? `Kp ${aurora.observed_kp.toFixed(1)}` : "—",
+      valueHtml:
+        aurora?.observed_kp != null
+          ? `<span class="${kpStyle(aurora.observed_kp).cls}">Kp ${aurora.observed_kp.toFixed(1)}</span>`
+          : "—",
       detail: aurora?.forecast_kp_max != null ? `72h max: Kp ${aurora.forecast_kp_max.toFixed(1)}` : "",
     },
     {
@@ -1573,8 +1790,10 @@ function renderNightSkyTab(snapshot) {
     },
   ];
 
-  // Pair dark-hour Kp forecast bins with Open-Meteo hourly cloud cover
-  const kpRows = (aurora?.kp_forecast || []).map((pt) => {
+  // Pair dark-hour Kp forecast bins with Open-Meteo hourly cloud cover (dark hours only)
+  const kpRows = (aurora?.kp_forecast || [])
+    .filter((pt) => pt.in_darkness !== false)
+    .map((pt) => {
     const t0 = new Date(pt.time_utc).getTime();
     const t1 = t0 + 3 * 3600 * 1000;
     const clouds = hourly
@@ -1584,15 +1803,15 @@ function renderNightSkyTab(snapshot) {
       })
       .map((h) => h.cloud_cover);
     const avgCloud = mean(clouds);
+    const ks = kpStyle(pt.kp);
     const barWidth = Math.min(100, Math.round((pt.kp / 9) * 100));
-    const barCls = pt.kp >= 5 ? "kp-storm" : pt.kp >= 4 ? "kp-active" : "";
     return `
       <tr class="${pt.in_darkness && pt.kp >= 5 ? "row-highlight" : ""}">
         <td>${fmtDateTime(pt.time_utc, tz)}</td>
         <td>
           <span class="kp-bar-wrap">
-            <strong>${pt.kp.toFixed(1)}</strong>
-            <span class="kp-bar ${barCls}" style="width:${barWidth}px"></span>
+            <strong class="${ks.cls}">${pt.kp.toFixed(1)}</strong>
+            <span class="kp-bar ${ks.barCls}" style="width:${barWidth}px"></span>
           </span>
         </td>
         <td>${pt.in_darkness ? `<span class="badge badge-blue">Dark</span>` : `<span class="badge badge-muted">Daylight</span>`}</td>
@@ -1630,14 +1849,92 @@ function renderNightSkyTab(snapshot) {
     `;
   });
 
+  // Build 3-night left-to-right Aurora & Meteor strip (dark hours only)
+  const windows3 = (astro?.upcoming_darkness_windows || []).slice(0, 3);
+  const nightStripCards = windows3.map((win, idx) => {
+    const wStart = new Date(win.start_utc).getTime();
+    const wEnd = new Date(win.end_utc).getTime();
+    const dk = localDateKey(win.start_utc, tz);
+    const { weekday, monthDay } = dk ? fmtDayHeader(dk, tz) : { weekday: `Night ${idx + 1}`, monthDay: "" };
+    const nightTitle = idx === 0 ? "Tonight" : `${weekday} Night`;
+
+    // Peak Kp during dark hours only
+    let peakPt = null;
+    for (const pt of aurora?.kp_forecast || []) {
+      const t0 = new Date(pt.time_utc).getTime();
+      const t1 = t0 + 3 * 3600 * 1000;
+      if (t0 < wEnd && t1 > wStart) {
+        if (!peakPt || pt.kp > peakPt.kp) peakPt = pt;
+      }
+    }
+    const ks = kpStyle(peakPt?.kp ?? null);
+
+    // Nighttime cloud cover (when inside 48h hourly forecast)
+    const nightClouds = hourly
+      .filter((h) => {
+        const ht = new Date(h.time_utc).getTime();
+        return ht >= wStart && ht <= wEnd && h.cloud_cover != null;
+      })
+      .map((h) => h.cloud_cover);
+    const avgCloud = mean(nightClouds);
+
+    // Meteor showers peaking/overlapping this night's dark hours
+    const nightShowers = (astro?.meteor_showers || []).filter((s) => {
+      if (s.peak_utc) {
+        const peakMs = new Date(s.peak_utc).getTime();
+        const halfMs = (Math.max(s.peak_duration_hours || 12, 1) * 3600 * 1000) / 2;
+        return peakMs - halfMs <= wEnd && peakMs + halfMs >= wStart;
+      }
+      return dk && s.peak_date === dk;
+    });
+
+    const isHighlight = (peakPt && peakPt.kp >= 5) || nightShowers.length > 0;
+    const peakText = peakPt
+      ? `<span class="${ks.cls}">Kp ${peakPt.kp.toFixed(1)}</span> <span class="section-sub">at ${fmtTime(peakPt.time_utc, tz, { hour: "numeric" })}</span>`
+      : `<span class="section-sub">No Kp forecast</span>`;
+
+    const meteorHtml = nightShowers
+      .map(
+        (s) => `
+        <div class="night-meteor-pill">
+          <strong>&#9733; ${escapeHtml(s.name)}</strong> (ZHR ~${escapeHtml(s.zhr)})
+          ${s.details_url ? `<a href="${escapeHtml(s.details_url)}" target="_blank" rel="noopener noreferrer">&rarr;</a>` : ""}
+        </div>
+      `
+      )
+      .join("");
+
+    return `
+      <article class="night-card ${isHighlight ? "is-highlight" : ""}">
+        <div class="night-card-head">
+          <strong>${escapeHtml(nightTitle)}</strong>
+          <span class="section-sub">${escapeHtml(monthDay)}</span>
+        </div>
+        <div class="night-card-window">${fmtTime(win.start_utc, tz)} – ${fmtTime(win.end_utc, tz)}</div>
+        <div class="night-card-kp">${peakText}</div>
+        <div class="night-card-meta">
+          <span class="badge ${peakPt && peakPt.kp >= 5 ? "badge-ok" : "badge-muted"}">${escapeHtml(ks.label)}</span>
+          ${avgCloud != null ? `<span class="section-sub">~${Math.round(avgCloud)}% clouds</span>` : ""}
+        </div>
+        ${meteorHtml}
+      </article>
+    `;
+  });
+
   panel.innerHTML = `
+    ${
+      nightStripCards.length
+        ? `<h3 class="sub-heading" style="margin-top:0">Next 3 Nights (Dark Hours)</h3>
+           <div class="three-night-strip">${nightStripCards.join("")}</div>`
+        : ""
+    }
     <div class="nightsky-grid">
       ${summaryCards
         .map(
           (c) => `
         <div class="metric-box">
           <div class="metric-label"><span>${escapeHtml(c.label)}</span></div>
-          <div class="metric-value">${escapeHtml(c.value)}</div>
+          <div class="metric-value">${c.valueHtml || escapeHtml(c.value)}</div>
           <div class="metric-detail">${escapeHtml(c.detail)}</div>
         </div>
       `
