@@ -518,7 +518,7 @@ function windGustInfo(gustMps) {
   if (mph >= 35) return { mph, term: "Very Windy", cls: "wind-strong", barColor: "#dc2626" };
   if (mph >= 25) return { mph, term: "Windy", cls: "wind-windy", barColor: "#ea580c" };
   if (mph >= 20) return { mph, term: "Gusty", cls: "wind-gusty", barColor: "#d97706" };
-  if (mph >= 15) return { mph, term: "Breezy", cls: "wind-breezy", barColor: "#0284c7" };
+  if (mph >= 15) return { mph, term: "Breezy", cls: "wind-breezy", barColor: "#fde047" };
   return { mph, term: "", cls: "wind-calm", barColor: "transparent" };
 }
 
@@ -1179,7 +1179,7 @@ function renderHourlyChart(snapshot) {
     </svg>
     <div class="gust-legend">
       <strong>Gusts:</strong>
-      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#0284c7"></span>Breezy (15–19 mph)</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#fde047"></span>Breezy (15–19 mph)</span>
       <span class="legend-item"><span class="legend-swatch is-bar" style="background:#d97706"></span>Gusty (20–24 mph)</span>
       <span class="legend-item"><span class="legend-swatch is-bar" style="background:#ea580c"></span>Windy (25–34 mph)</span>
       <span class="legend-item"><span class="legend-swatch is-bar" style="background:#dc2626"></span>Very Windy / Strong (35+ mph)</span>
