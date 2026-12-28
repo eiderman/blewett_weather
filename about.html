@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About — Old Blewett Pass Weather</title>
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .about-copy p {
+      margin: 0.55rem 0;
+    }
+    .about-list {
+      margin: 0.4rem 0 0;
+      padding-left: 1.25rem;
+    }
+    .about-list li {
+      margin: 0.35rem 0;
+    }
+    .source-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .source-table th,
+    .source-table td {
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .source-table th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+    }
+    .about-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-main">
+      <div class="site-title-group">
+        <h1>About Old Blewett Pass Weather</h1>
+        <div class="site-meta">
+          <span>47.3482&deg;N, 120.6734&deg;W &middot; 4,290 ft (1,308 m)</span>
+          <span class="meta-sep" aria-hidden="true">&middot;</span>
+          <a href="./index.html">&larr; Back to Dashboard</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card about-copy">
+      <div class="section-head">
+        <h2>Why This Site Exists</h2>
+      </div>
+      <p>
+        Most weather apps assume you live near a town. Old Blewett Pass doesn't oblige: it sits at
+        4,290 feet with no town in sight, where ridge geometry bends temperature and snow lines fast.
+        Worse, it straddles the border between two National Weather Service zones
+        (<code>WAZ522</code> and <code>WAZ048</code>), so a warning can be active overhead while a
+        single-zone app keeps quietly assuring you everything is fine.
+      </p>
+      <p>
+        This page gathers what actually describes the pass&mdash;elevation-adjusted forecasts, both
+        border NWS zones, nearby SNOTEL snowpack, wildfire smoke, and the nights dark and clear
+        enough for aurora or meteors&mdash;into one plain static site. A Raspberry Pi Zero 2 W
+        fetches the feeds once an hour and commits a pure-metric <code>weather.json</code> snapshot
+        right beside the HTML. No build step, no tracker, no bloat.
+      </p>
+      <div class="about-meta-row">
+        <span>Data pipeline: <a href="https://github.com/eiderman/weatherstation" target="_blank" rel="noopener noreferrer">eiderman/weatherstation</a></span>
+        <span>Dashboard &amp; snapshots: <a href="https://github.com/eiderman/blewett_weather" target="_blank" rel="noopener noreferrer">eiderman/blewett_weather</a></span>
+        <span>Asset QA: <a href="./icons.html">Icon Gallery</a></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Data Sources</h2>
+        <span class="section-sub">Attribution &amp; role in the snapshot</span>
+      </div>
+      <div class="table-wrap">
+        <table class="source-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>What It Provides</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer"><strong>Open-Meteo</strong></a></td>
+              <td>Elevation-adjusted (<code>1,308 m</code>) current conditions, 48h hourly and 7-day daily forecasts, UV, solar radiation, freezing level, snowfall, and air quality (US AQI / PM<sub>2.5</sub>).</td>
+              <td>Primary forecast, and the fallback when local hardware goes quiet.</td>
+            </tr>
+            <tr>
+              <td><a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer"><strong>NOAA / National Weather Service</strong></a></td>
+              <td>Active alerts and forecast prose for <code>WAZ522</code> (Upper Slopes of the Eastern WA Cascades Crest, PDT) and <code>WAZ048</code> (Western Chelan County, OTX).</td>
+              <td>Both zones merged so border warnings stop slipping through the seam.</td>
+            </tr>
+            <tr>
+              <td><a href="https://www.nrcs.usda.gov/wps/portal/wcc/home/" target="_blank" rel="noopener noreferrer"><strong>USDA NRCS SNOTEL</strong></a></td>
+              <td>Station <code>352:WA:SNTL</code> (Blewett Pass): snow depth, SWE, observed temperature, daily and water-year precip, and historical day-of-year medians.</td>
+              <td>Ground truth for what has already fallen; kept apart from forecasts.</td>
+            </tr>
+            <tr>
+              <td><a href="http://wxqa.com/" target="_blank" rel="noopener noreferrer"><strong>CWOP / MADIS</strong></a></td>
+              <td>On-site station <code>GW3895</code> (<code>G3895</code>) for local wind and temperature when it is online.</td>
+              <td>Optional. Steps aside quietly to SNOTEL or Open-Meteo when offline.</td>
+            </tr>
+            <tr>
+              <td><a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener noreferrer"><strong>NOAA SWPC</strong></a></td>
+              <td>Observed and 3-day planetary Kp, G-scale, geomagnetic alerts, OVATION aurora odds, and solar wind (<code>Bz</code>, speed).</td>
+              <td>Feeds the dark-hours Night Sky &amp; Aurora view and aurora alerts.</td>
+            </tr>
+            <tr>
+              <td><strong>Astronomy &amp; Meteor Showers</strong></td>
+              <td>Sunrise, sunset, twilight darkness windows, and moon phase via <a href="https://pypi.org/project/astral/" target="_blank" rel="noopener noreferrer">astral</a>.</td>
+              <td>IMO / IAU MDC shower catalog, optionally refreshed monthly from <a href="https://meteorshowercal.com/" target="_blank" rel="noopener noreferrer">meteorshowercal.com</a> (CC BY 4.0).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card about-copy">
+      <div class="section-head">
+        <h2>License &amp; Disclaimer</h2>
+      </div>
+      <p>
+        The code behind this site is licensed under the
+        <a href="./LICENSE"><strong>GNU General Public License v3.0 (GPL-3.0)</strong></a>.
+        Upstream feeds keep their own terms: U.S. government public-domain data from NWS, NOAA, and
+        USDA NRCS; Open-Meteo's non-commercial API; and CC BY 4.0 attribution for meteor shower
+        refreshes.
+      </p>
+      <p class="section-sub">
+        Treat this as a helpful window, not the last word. Check official
+        <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">NWS alerts</a>,
+        <a href="https://wsdot.com/travel/real-time/mountainpasses/blewett" target="_blank" rel="noopener noreferrer">WSDOT pass reports</a>,
+        and <a href="https://nwac.us/" target="_blank" rel="noopener noreferrer">NWAC avalanche forecasts</a>
+        before heading out.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-row">
+      <div class="footer-status">
+        <span>Old Blewett Pass Weather &middot; <a href="./LICENSE">GPL-3.0</a></span>
+      </div>
+      <a href="./index.html">Dashboard</a>
+    </div>
+  </footer>
+</body>
+</html>

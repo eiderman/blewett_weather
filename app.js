@@ -2015,7 +2015,7 @@ function renderFooter(snapshot) {
 
   document.getElementById("footer-status").innerHTML = `
     <div class="status-pills">${pills}</div>
-    <span>Schema v${escapeHtml(snapshot.schema_version)} &middot; Cadence ${escapeHtml(snapshot.meta.cadence_minutes)}m</span>
+    <span>Schema v${escapeHtml(snapshot.schema_version)} &middot; Cadence ${escapeHtml(snapshot.meta.cadence_minutes)}m &middot; <a href="./about.html">About</a> &middot; <a href="./LICENSE">GPL-3.0</a></span>
   `;
 }
 
