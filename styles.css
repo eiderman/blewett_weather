@@ -616,13 +616,13 @@ body {
 
 /* Wind gust & Kp color classes */
 .wind-calm { color: var(--text-muted); }
-.wind-breezy { color: #0284c7; font-weight: 600; }
+.wind-breezy { color: #a16207; font-weight: 600; }
 .wind-gusty { color: #b45309; font-weight: 700; }
 .wind-windy { color: #ea580c; font-weight: 700; }
 .wind-strong { color: #dc2626; font-weight: 800; }
 
 @media (prefers-color-scheme: dark) {
-  .wind-breezy { color: #38bdf8; }
+  .wind-breezy { color: #fef08a; }
   .wind-gusty { color: #fbbf24; }
   .wind-windy { color: #fb923c; }
   .wind-strong { color: #f87171; }
