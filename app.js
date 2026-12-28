@@ -923,17 +923,17 @@ function renderHourlyChart(snapshot) {
 
   // Layout: Top Temperature Panel + Bottom Precip Panel + Sleek Wind Gust Ribbon
   const W = 920;
-  const H = 316;
-  const padL = 46;
-  const padR = 44;
-  const padT = 36;
-  const tempH = 152;
-  const gapY = 18;
+  const H = 342;
+  const padL = 58;
+  const padR = 56;
+  const padT = 44;
+  const tempH = 162;
+  const gapY = 20;
   const precipTop = padT + tempH + gapY;
-  const precipH = 58;
+  const precipH = 60;
   const precipBottom = precipTop + precipH;
   const windTop = precipBottom + 10;
-  const windH = 10;
+  const windH = 11;
   const windBottom = windTop + windH;
   const plotW = W - padL - padR;
 
@@ -1094,7 +1094,7 @@ function renderHourlyChart(snapshot) {
       const { weekday, monthDay } = fmtDayHeader(dk, tz);
       xTicks.push(`
         <line class="chart-day-divider" x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${precipBottom}"/>
-        <text class="chart-axis-text" x="${(x + 4).toFixed(1)}" y="${padT + 13}">${escapeHtml(weekday)} ${escapeHtml(monthDay)}</text>
+        <text class="chart-axis-text" x="${(x + 5).toFixed(1)}" y="${padT + 17}" font-weight="600">${escapeHtml(weekday)} ${escapeHtml(monthDay)}</text>
       `);
     }
     if (hr != null && hr % 6 === 0) {
@@ -1134,15 +1134,15 @@ function renderHourlyChart(snapshot) {
     const xMax = xOf(times[b.maxIdx]);
     const yMaxPt = yTempOf(displayTemps[b.maxIdx]);
     extremes.push(
-      `<circle cx="${xMax.toFixed(1)}" cy="${yMaxPt.toFixed(1)}" r="3.5" fill="#ea580c"/>` +
-        `<text class="chart-temp-label" x="${xMax.toFixed(1)}" y="${Math.max(padT + 12, yMaxPt - 8).toFixed(1)}" text-anchor="middle">${b.maxVal}°</text>`
+      `<circle cx="${xMax.toFixed(1)}" cy="${yMaxPt.toFixed(1)}" r="4.5" fill="#ea580c"/>` +
+        `<text class="chart-temp-label" x="${xMax.toFixed(1)}" y="${Math.max(padT + 18, yMaxPt - 10).toFixed(1)}" text-anchor="middle">${b.maxVal}°</text>`
     );
     if (b.minIdx !== b.maxIdx) {
       const xMin = xOf(times[b.minIdx]);
       const yMinPt = yTempOf(displayTemps[b.minIdx]);
       extremes.push(
-        `<circle cx="${xMin.toFixed(1)}" cy="${yMinPt.toFixed(1)}" r="3.5" fill="#2563eb"/>` +
-          `<text class="chart-temp-label" x="${xMin.toFixed(1)}" y="${Math.min(padT + tempH - 4, yMinPt + 15).toFixed(1)}" text-anchor="middle">${b.minVal}°</text>`
+        `<circle cx="${xMin.toFixed(1)}" cy="${yMinPt.toFixed(1)}" r="4.5" fill="#2563eb"/>` +
+          `<text class="chart-temp-label" x="${xMin.toFixed(1)}" y="${Math.min(padT + tempH - 4, yMinPt + 21).toFixed(1)}" text-anchor="middle">${b.minVal}°</text>`
       );
     }
   }
@@ -1794,11 +1794,15 @@ function renderNightSkyTab(snapshot) {
   ];
 
   // Pair dark-hour Kp forecast bins with Open-Meteo hourly cloud cover (dark hours only)
+  let prevKpHour = null;
   const kpRows = (aurora?.kp_forecast || [])
     .filter((pt) => pt.in_darkness !== false)
     .map((pt) => {
     const t0 = new Date(pt.time_utc).getTime();
     const t1 = t0 + 3 * 3600 * 1000;
+    const curHr = localHour(pt.time_utc, tz);
+    const isNewNight = prevKpHour != null && curHr != null && prevKpHour < 12 && curHr >= 12;
+    prevKpHour = curHr;
     const clouds = hourly
       .filter((h) => {
         const ht = new Date(h.time_utc).getTime();
@@ -1808,8 +1812,14 @@ function renderNightSkyTab(snapshot) {
     const avgCloud = mean(clouds);
     const ks = kpStyle(pt.kp);
     const barWidth = Math.min(100, Math.round((pt.kp / 9) * 100));
+    const rowClasses = [
+      pt.in_darkness && pt.kp >= 5 ? "row-highlight" : "",
+      isNewNight ? "night-sep" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     return `
-      <tr class="${pt.in_darkness && pt.kp >= 5 ? "row-highlight" : ""}">
+      <tr class="${rowClasses}">
         <td>${fmtDateTime(pt.time_utc, tz)}</td>
         <td>
           <span class="kp-bar-wrap">
@@ -1817,7 +1827,6 @@ function renderNightSkyTab(snapshot) {
             <span class="kp-bar ${ks.barCls}" style="width:${barWidth}px"></span>
           </span>
         </td>
-        <td>${pt.in_darkness ? `<span class="badge badge-blue">Dark</span>` : `<span class="badge badge-muted">Daylight</span>`}</td>
         <td>${avgCloud != null ? `${Math.round(avgCloud)}%` : "—"}</td>
         <td>${pt.noaa_scale ? escapeHtml(pt.noaa_scale) : "—"}</td>
       </tr>
@@ -1966,7 +1975,7 @@ function renderNightSkyTab(snapshot) {
         : `<p class="metric-detail">No major meteor showers active or upcoming in the next 14 days.</p>`
     }
 
-    <h3 class="sub-heading">3-Day Kp Forecast &amp; Cloud Cover</h3>
+    <h3 class="sub-heading">3-Day Kp Forecast &amp; Cloud Cover (Dark Hours)</h3>
     ${
       kpRows.length
         ? `<div class="table-wrap">
@@ -1975,7 +1984,6 @@ function renderNightSkyTab(snapshot) {
                 <tr>
                   <th>3h Window (Local)</th>
                   <th>Kp</th>
-                  <th>Sky</th>
                   <th>Cloud Cover</th>
                   <th>G-Scale</th>
                 </tr>
