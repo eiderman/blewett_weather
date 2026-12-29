@@ -1,6 +1,12 @@
 const UNIT_STORAGE_KEY = "blewett_weather_unit";
+const SITE_STORAGE_KEY = "weather_dashboard_site";
 const STALE_THRESHOLD_MIN = 75;
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
+const DEFAULT_MANIFEST_CANDIDATES = [
+  "./weather/index.json",
+  "./data/weather/index.json",
+  "./index.json",
+];
 
 const state = {
   snapshot: null,
@@ -8,6 +14,11 @@ const state = {
   activeTab: "daily",
   lastFetchMs: 0,
   srcUrl: "./weather.json",
+  manifestUrl: null,
+  sites: [],
+  activeSiteId: null,
+  explicitSrc: false,
+  loadSeq: 0,
 };
 
 // ---------------------------------------------------------------------------
@@ -312,7 +323,19 @@ function renderHeader(snapshot) {
   const tz = fmtTz(snapshot);
   document.title = `${snapshot.location.name} Weather`;
   document.getElementById("site-name").textContent = snapshot.location.name;
-  document.getElementById("site-elevation").textContent = fmtElev(snapshot.location.elevation);
+
+  const elevText = fmtElev(snapshot.location.elevation);
+  const elevEl = document.getElementById("site-elevation");
+  const elevSep = document.getElementById("site-elevation-sep");
+  elevEl.textContent = elevText;
+  elevEl.classList.toggle("hidden", !elevText);
+  elevSep?.classList.toggle("hidden", !elevText);
+
+  const visualSub = document.getElementById("visual-forecast-sub");
+  if (visualSub) {
+    visualSub.textContent =
+      snapshot.location.elevation != null ? "Day & Night · Elevation-adjusted" : "Day & Night";
+  }
 
   const age = relativeAge(snapshot.meta.generated_at_utc);
   const localUpdated = fmtDateTime(snapshot.meta.generated_at_utc, tz);
@@ -1697,6 +1720,18 @@ function renderNwsZones(snapshot) {
   const zones = snapshot?.forecast?.nws_zones || {};
   const zoneIds = Object.keys(zones).sort();
   const panel = document.getElementById("tab-panel-nws");
+  const nwsTabBtn = document.querySelector('.tab-btn[data-tab="nws"]');
+  const nwsDisabled =
+    zoneIds.length === 0 &&
+    !(snapshot?.location?.nws_snow_zones?.length > 0) &&
+    snapshot?.source_status?.nws?.status === "disabled";
+
+  if (nwsTabBtn) {
+    nwsTabBtn.classList.toggle("hidden", nwsDisabled);
+    if (nwsDisabled && state.activeTab === "nws") {
+      setTab("daily");
+    }
+  }
 
   if (!zoneIds.length) {
     panel.innerHTML = `<p class="metric-detail">No NWS zone forecasts configured or available.</p>`;
@@ -2096,53 +2131,205 @@ function wireControls() {
 }
 
 async function loadSnapshot() {
+  const seq = ++state.loadSeq;
+  const srcUrl = state.srcUrl;
   const refreshBtn = document.getElementById("refresh-btn");
   refreshBtn?.classList.add("is-loading");
   try {
-    const resp = await fetch(state.srcUrl, { cache: "no-cache" });
+    const resp = await fetch(srcUrl, { cache: "no-cache" });
     if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} fetching ${state.srcUrl}`);
+      throw new Error(`HTTP ${resp.status} fetching ${srcUrl}`);
     }
-    state.snapshot = await resp.json();
+    const data = await resp.json();
+    if (seq !== state.loadSeq) return;
+    state.snapshot = data;
     state.lastFetchMs = Date.now();
     document.getElementById("load-error").classList.add("hidden");
     document.getElementById("current-section").classList.remove("hidden");
     renderAll();
   } catch (err) {
+    if (seq !== state.loadSeq) return;
     const errEl = document.getElementById("load-error");
-    errEl.textContent = `Could not load weather snapshot (${state.srcUrl}): ${err.message}`;
+    errEl.textContent = `Could not load weather snapshot (${srcUrl}): ${err.message}`;
     errEl.classList.remove("hidden");
     if (!state.snapshot) {
       document.getElementById("current-section").classList.add("hidden");
     }
   } finally {
-    refreshBtn?.classList.remove("is-loading");
+    if (seq === state.loadSeq) {
+      refreshBtn?.classList.remove("is-loading");
+    }
   }
+}
+
+function resolveSiteUrl(manifestUrl, file) {
+  return new URL(file, new URL(manifestUrl, window.location.href)).href;
+}
+
+async function tryFetchManifest(url) {
+  try {
+    const resp = await fetch(url, { cache: "no-cache" });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (
+      !Array.isArray(data?.sites) ||
+      data.sites.length === 0 ||
+      !data.sites.every((s) => s && typeof s.id === "string" && typeof s.file === "string")
+    ) {
+      return null;
+    }
+    return { manifestUrl: url, sites: data.sites };
+  } catch {
+    return null;
+  }
+}
+
+async function discoverManifest(explicitManifestUrl) {
+  if (explicitManifestUrl) {
+    return tryFetchManifest(explicitManifestUrl);
+  }
+  for (const candidate of DEFAULT_MANIFEST_CANDIDATES) {
+    const found = await tryFetchManifest(candidate);
+    if (found) return found;
+  }
+  return null;
+}
+
+function renderSiteSelector() {
+  const wrap = document.getElementById("site-picker-wrap");
+  const select = document.getElementById("site-select");
+  if (!wrap || !select) return;
+
+  if (state.explicitSrc || state.sites.length <= 1) {
+    wrap.classList.add("hidden");
+    return;
+  }
+
+  select.innerHTML = state.sites
+    .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name || s.id)}</option>`)
+    .join("");
+  if (state.activeSiteId) {
+    select.value = state.activeSiteId;
+  }
+  wrap.classList.remove("hidden");
+}
+
+function syncSiteQueryParam(siteId, { push = false } = {}) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("site") === siteId) return;
+  url.searchParams.set("site", siteId);
+  if (push) {
+    window.history.pushState({ siteId }, "", url.toString());
+  } else {
+    window.history.replaceState({ siteId }, "", url.toString());
+  }
+}
+
+async function selectSite(siteId, { historyMode = "replace", persist = true } = {}) {
+  const site = state.sites.find((s) => s.id === siteId) || state.sites[0];
+  if (!site || !state.manifestUrl) return;
+  state.activeSiteId = site.id;
+  state.srcUrl = resolveSiteUrl(state.manifestUrl, site.file);
+  if (persist) {
+    localStorage.setItem(SITE_STORAGE_KEY, site.id);
+  }
+  if (historyMode === "push") {
+    syncSiteQueryParam(site.id, { push: true });
+  } else if (historyMode === "replace") {
+    syncSiteQueryParam(site.id, { push: false });
+  }
+  const select = document.getElementById("site-select");
+  if (select) select.value = site.id;
+  await loadSnapshot();
+}
+
+async function refreshData() {
+  if (state.manifestUrl && !state.explicitSrc) {
+    const refreshed = await tryFetchManifest(state.manifestUrl);
+    if (refreshed) {
+      state.sites = refreshed.sites;
+      const current = state.sites.find((s) => s.id === state.activeSiteId) || state.sites[0];
+      if (current) {
+        state.activeSiteId = current.id;
+        state.srcUrl = resolveSiteUrl(state.manifestUrl, current.file);
+      }
+      renderSiteSelector();
+    }
+  }
+  await loadSnapshot();
 }
 
 async function init() {
   wireControls();
   const params = new URLSearchParams(window.location.search);
-  state.srcUrl = params.get("src") || "./weather.json";
+  const explicitSrc = params.get("src");
+  const explicitManifest = params.get("manifest");
+  const requestedSite = params.get("site");
 
-  document.getElementById("refresh-btn")?.addEventListener("click", () => {
-    loadSnapshot();
+  document.getElementById("site-select")?.addEventListener("change", (e) => {
+    selectSite(e.target.value, { historyMode: "push", persist: true });
   });
 
-  await loadSnapshot();
+  window.addEventListener("popstate", () => {
+    if (!state.manifestUrl || state.explicitSrc || !state.sites.length) return;
+    const siteParam = new URLSearchParams(window.location.search).get("site");
+    const targetId =
+      (siteParam && state.sites.some((s) => s.id === siteParam) && siteParam) ||
+      state.sites[0].id;
+    if (targetId !== state.activeSiteId) {
+      selectSite(targetId, { historyMode: "none", persist: true });
+    }
+  });
 
-  // Keep relative age fresh every minute and auto-poll weather.json every 5 minutes
+  document.getElementById("refresh-btn")?.addEventListener("click", () => {
+    refreshData();
+  });
+
+  if (explicitSrc) {
+    state.explicitSrc = true;
+    state.srcUrl = explicitSrc;
+    renderSiteSelector();
+    await loadSnapshot();
+  } else {
+    const found = await discoverManifest(explicitManifest);
+    if (found) {
+      state.manifestUrl = found.manifestUrl;
+      state.sites = found.sites;
+      const savedSite = localStorage.getItem(SITE_STORAGE_KEY);
+      const validIds = new Set(state.sites.map((s) => s.id));
+      const initialSiteId =
+        (requestedSite && validIds.has(requestedSite) && requestedSite) ||
+        (savedSite && validIds.has(savedSite) && savedSite) ||
+        state.sites[0].id;
+      renderSiteSelector();
+      await selectSite(initialSiteId, {
+        historyMode: "replace",
+        persist: false,
+      });
+    } else if (explicitManifest) {
+      const errEl = document.getElementById("load-error");
+      errEl.textContent = `Could not load site manifest (${explicitManifest}).`;
+      errEl.classList.remove("hidden");
+      document.getElementById("current-section").classList.add("hidden");
+    } else {
+      state.srcUrl = "./weather.json";
+      renderSiteSelector();
+      await loadSnapshot();
+    }
+  }
+
+  // Keep relative age fresh every minute and auto-poll every 5 minutes
   setInterval(() => {
     if (state.snapshot) renderHeader(state.snapshot);
   }, 60 * 1000);
 
   setInterval(() => {
-    if (!document.hidden) loadSnapshot();
+    if (!document.hidden) refreshData();
   }, AUTO_REFRESH_MS);
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && Date.now() - state.lastFetchMs >= AUTO_REFRESH_MS) {
-      loadSnapshot();
+      refreshData();
     }
   });
 }
