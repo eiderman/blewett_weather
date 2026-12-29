@@ -888,6 +888,11 @@ body {
   flex-direction: column;
 }
 
+.wx-tile.is-blank {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .wx-tile.is-opportunity {
   border-color: var(--s6-green);
   box-shadow: 0 0 0 1px var(--s6-green);

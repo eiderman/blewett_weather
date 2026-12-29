@@ -1419,10 +1419,23 @@ function renderVisualForecast(snapshot) {
     }
   }
 
+  const nowIso = snapshot?.meta?.generated_at_utc;
+  const nowMs = nowIso ? new Date(nowIso).getTime() : Date.now();
+  const nowDateKey = nowIso ? localDateKey(nowIso, tz) : null;
+  const nowHr = nowIso ? localHour(nowIso, tz) : null;
+
   const cols = daily.map((day, idx) => {
     const { weekday, monthDay } = fmtDayHeader(day.date, tz);
     const label = idx === 0 ? "Today" : weekday;
     const buckets = byDate.get(day.date) || { day: [], night: [] };
+
+    // Blank Today's day tile once daytime is over (past sunset), keeping Day/Night aligned top/bottom
+    const sunsetMs = day.sunset_utc ? new Date(day.sunset_utc).getTime() : NaN;
+    const isDayOver =
+      idx === 0 &&
+      (!Number.isNaN(sunsetMs)
+        ? nowMs >= sunsetMs
+        : nowDateKey === day.date && nowHr != null && nowHr >= 18);
 
     // --- DAY TILE ---
     const daySnowMm = buckets.day.length
@@ -1496,10 +1509,16 @@ function renderVisualForecast(snapshot) {
       }
     }
 
-    return `
-      <div class="day-col">
-        <div class="day-col-head">${escapeHtml(label)}<span class="day-col-date">${escapeHtml(monthDay)}</span></div>
-
+    const dayTileHtml = isDayOver
+      ? `
+        <div class="wx-tile is-day is-blank" aria-hidden="true">
+          <div class="wx-art-wrap"></div>
+          <div class="wx-tile-caption">
+            <span class="wx-tile-primary">&nbsp;</span>
+            <span class="wx-tile-secondary">&nbsp;</span>
+          </div>
+        </div>`
+      : `
         <article class="wx-tile is-day">
           <div class="wx-art-wrap">
             <img class="wx-art" src="${dayIcon}" alt="${escapeHtml(dayPrimary)}">
@@ -1510,7 +1529,13 @@ function renderVisualForecast(snapshot) {
             <span class="wx-tile-primary">${escapeHtml(dayPrimary)}</span>
             <span class="wx-tile-secondary">${daySecondaryHtml}</span>
           </div>
-        </article>
+        </article>`;
+
+    return `
+      <div class="day-col">
+        <div class="day-col-head">${escapeHtml(label)}<span class="day-col-date">${escapeHtml(monthDay)}</span></div>
+
+        ${dayTileHtml}
 
         <article class="wx-tile is-night ${nightOppClass}">
           <div class="wx-art-wrap">
