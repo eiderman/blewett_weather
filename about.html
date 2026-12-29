@@ -3,18 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>About — Old Blewett Pass Weather</title>
+  <title>About — Weather Dashboard</title>
   <link rel="stylesheet" href="./styles.css">
   <style>
     .about-copy p {
       margin: 0.55rem 0;
-    }
-    .about-list {
-      margin: 0.4rem 0 0;
-      padding-left: 1.25rem;
-    }
-    .about-list li {
-      margin: 0.35rem 0;
     }
     .source-table {
       width: 100%;
@@ -49,9 +42,9 @@
   <header class="site-header">
     <div class="header-main">
       <div class="site-title-group">
-        <h1>About Old Blewett Pass Weather</h1>
+        <h1>About This Dashboard</h1>
         <div class="site-meta">
-          <span>47.3482&deg;N, 120.6734&deg;W &middot; 4,290 ft (1,308 m)</span>
+          <span>Static client for <a href="https://github.com/eiderman/weatherstation" target="_blank" rel="noopener noreferrer">eiderman/weatherstation</a></span>
           <span class="meta-sep" aria-hidden="true">&middot;</span>
           <a href="./index.html">&larr; Back to Dashboard</a>
         </div>
@@ -65,22 +58,22 @@
         <h2>Why This Site Exists</h2>
       </div>
       <p>
-        Most weather apps assume you live near a town. Old Blewett Pass doesn't oblige: it sits at
-        4,290 feet with no town in sight, where ridge geometry bends temperature and snow lines fast.
-        Worse, it straddles the border between two National Weather Service zones
-        (<code>WAZ522</code> and <code>WAZ048</code>), so a warning can be active overhead while a
-        single-zone app keeps quietly assuring you everything is fine.
+        Most weather apps assume you live near a town. This dashboard started for Old Blewett Pass
+        in Washington&rsquo;s Cascades&mdash;a ridge with real elevation, no town in sight, and a
+        border seam between two National Weather Service zones where a warning can be active
+        overhead while a single-zone app keeps smiling.
       </p>
       <p>
-        This page gathers what actually describes the pass&mdash;elevation-adjusted forecasts, both
-        border NWS zones, nearby SNOTEL snowpack, wildfire smoke, and the nights dark and clear
-        enough for aurora or meteors&mdash;into one plain static site. A Raspberry Pi Zero 2 W
-        fetches the feeds once an hour and commits a pure-metric <code>weather.json</code> snapshot
-        right beside the HTML. No build step, no tracker, no bloat.
+        It now renders any number of locations published by
+        <a href="https://github.com/eiderman/weatherstation" target="_blank" rel="noopener noreferrer"><strong>WeatherStation</strong></a>,
+        a headless Python collector that pulls the feeds, resolves sensor priorities, and writes
+        pure-metric JSON snapshots&mdash;either pushed to GitHub Pages or written straight to local
+        disk on a Raspberry Pi. When multiple sites are present, a picker appears in the header.
+        No build step, no tracker, no bloat.
       </p>
       <div class="about-meta-row">
         <span>Data pipeline: <a href="https://github.com/eiderman/weatherstation" target="_blank" rel="noopener noreferrer">eiderman/weatherstation</a></span>
-        <span>Dashboard &amp; snapshots: <a href="https://github.com/eiderman/blewett_weather" target="_blank" rel="noopener noreferrer">eiderman/blewett_weather</a></span>
+        <span>Dashboard: <a href="https://github.com/eiderman/blewett_weather" target="_blank" rel="noopener noreferrer">eiderman/blewett_weather</a></span>
         <span>Asset QA: <a href="./icons.html">Icon Gallery</a></span>
       </div>
     </section>
@@ -88,7 +81,7 @@
     <section class="card">
       <div class="section-head">
         <h2>Data Sources</h2>
-        <span class="section-sub">Attribution &amp; role in the snapshot</span>
+        <span class="section-sub">Enabled per site in WeatherStation</span>
       </div>
       <div class="table-wrap">
         <table class="source-table">
@@ -102,23 +95,23 @@
           <tbody>
             <tr>
               <td><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer"><strong>Open-Meteo</strong></a></td>
-              <td>Elevation-adjusted (<code>1,308 m</code>) current conditions, 48h hourly and 7-day daily forecasts, UV, solar radiation, freezing level, snowfall, and air quality (US AQI / PM<sub>2.5</sub>).</td>
-              <td>Primary forecast, and the fallback when local hardware goes quiet.</td>
+              <td>Elevation-adjusted current conditions, 48h hourly and 7-day daily forecasts, UV, solar radiation, freezing level, snowfall, and air quality (US AQI / PM<sub>2.5</sub>).</td>
+              <td>Works worldwide; primary forecast, and the fallback when local hardware goes quiet.</td>
             </tr>
             <tr>
               <td><a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer"><strong>NOAA / National Weather Service</strong></a></td>
-              <td>Active alerts and forecast prose for <code>WAZ522</code> (Upper Slopes of the Eastern WA Cascades Crest, PDT) and <code>WAZ048</code> (Western Chelan County, OTX).</td>
-              <td>Both zones merged so border warnings stop slipping through the seam.</td>
+              <td>Active alerts and zone forecast prose across one or more configured US forecast zones.</td>
+              <td>Supports auto-lookup from coordinates or explicit multi-zone merging along border seams.</td>
             </tr>
             <tr>
               <td><a href="https://www.nrcs.usda.gov/wps/portal/wcc/home/" target="_blank" rel="noopener noreferrer"><strong>USDA NRCS SNOTEL</strong></a></td>
-              <td>Station <code>352:WA:SNTL</code> (Blewett Pass): snow depth, SWE, observed temperature, daily and water-year precip, and historical day-of-year medians.</td>
-              <td>Ground truth for what has already fallen; kept apart from forecasts.</td>
+              <td>Observed snow depth, SWE, temperature, daily and water-year precip, and historical day-of-year medians.</td>
+              <td>Optional mountain ground truth for what has already fallen; kept apart from forecasts.</td>
             </tr>
             <tr>
               <td><a href="http://wxqa.com/" target="_blank" rel="noopener noreferrer"><strong>CWOP / MADIS</strong></a></td>
-              <td>On-site station <code>GW3895</code> (<code>G3895</code>) for local wind and temperature when it is online.</td>
-              <td>Optional. Steps aside quietly to SNOTEL or Open-Meteo when offline.</td>
+              <td>Local personal weather station wind and temperature when online.</td>
+              <td>Optional. Steps aside quietly to SNOTEL or Open-Meteo when stale or offline.</td>
             </tr>
             <tr>
               <td><a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener noreferrer"><strong>NOAA SWPC</strong></a></td>
@@ -143,15 +136,13 @@
         The code behind this site is licensed under the
         <a href="./LICENSE"><strong>GNU General Public License v3.0 (GPL-3.0)</strong></a>.
         Upstream feeds keep their own terms: U.S. government public-domain data from NWS, NOAA, and
-        USDA NRCS; Open-Meteo's non-commercial API; and CC BY 4.0 attribution for meteor shower
-        refreshes.
+        USDA NRCS; Open-Meteo&rsquo;s non-commercial API; and CC BY 4.0 attribution for meteor
+        shower refreshes.
       </p>
       <p class="section-sub">
         Treat this as a helpful window, not the last word. Check official
         <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">NWS alerts</a>,
-        <a href="https://wsdot.com/travel/real-time/mountainpasses/blewett" target="_blank" rel="noopener noreferrer">WSDOT pass reports</a>,
-        and <a href="https://nwac.us/" target="_blank" rel="noopener noreferrer">NWAC avalanche forecasts</a>
-        before heading out.
+        local road and pass reports, and regional avalanche forecasts before heading out.
       </p>
     </section>
   </main>
@@ -159,7 +150,7 @@
   <footer class="site-footer">
     <div class="footer-row">
       <div class="footer-status">
-        <span>Old Blewett Pass Weather &middot; <a href="./LICENSE">GPL-3.0</a></span>
+        <span>Weather Dashboard &middot; <a href="./LICENSE">GPL-3.0</a></span>
       </div>
       <a href="./index.html">Dashboard</a>
     </div>

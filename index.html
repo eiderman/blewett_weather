@@ -3,28 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Old Blewett Pass Weather</title>
+  <title>Weather Dashboard</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-main">
       <div class="site-title-group">
-        <h1 id="site-name">Old Blewett Pass</h1>
+        <h1 id="site-name">Weather</h1>
         <div class="site-meta">
           <span id="site-elevation"></span>
-          <span class="meta-sep" aria-hidden="true">&middot;</span>
+          <span id="site-elevation-sep" class="meta-sep hidden" aria-hidden="true">&middot;</span>
           <span id="updated-age">Loading&hellip;</span>
           <span id="stale-badge" class="badge badge-warn hidden">Stale</span>
         </div>
       </div>
 
       <div class="header-controls">
+        <div id="site-picker-wrap" class="site-picker-wrap hidden">
+          <label for="site-select" class="sr-only">Select weather site</label>
+          <select id="site-select" class="site-select" aria-label="Select weather site"></select>
+        </div>
+
         <button
           id="refresh-btn"
           type="button"
           class="icon-btn refresh-btn"
-          title="Reload weather.json now"
+          title="Reload weather data now"
           aria-label="Reload weather data"
         >
           <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -68,7 +73,7 @@
     <section id="visual-forecast-section" class="card forecast-strip-card" aria-label="Visual forecast">
       <div class="section-head">
         <h2>7-Day Forecast</h2>
-        <span class="section-sub">Day &amp; Night &middot; Elevation-adjusted</span>
+        <span id="visual-forecast-sub" class="section-sub">Day &amp; Night</span>
       </div>
       <div id="forecast-strip" class="forecast-strip"></div>
     </section>
