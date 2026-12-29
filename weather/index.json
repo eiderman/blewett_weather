@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-29T20:00:37Z",
+  "generated_at_utc": "2026-12-29T21:00:13Z",
   "schema_version": "1.0",
   "sites": [
     {
@@ -8,7 +8,7 @@
       ],
       "elevation": 1308,
       "file": "old_blewett_pass.json",
-      "generated_at_utc": "2026-12-29T20:00:37Z",
+      "generated_at_utc": "2026-12-29T21:00:13Z",
       "id": "old_blewett_pass",
       "latitude": 47.3482,
       "longitude": -120.6734,
@@ -19,7 +19,7 @@
       "degraded_sources": [],
       "elevation": 59,
       "file": "seattle.json",
-      "generated_at_utc": "2026-12-29T20:00:37Z",
+      "generated_at_utc": "2026-12-29T21:00:13Z",
       "id": "seattle",
       "latitude": 47.6062,
       "longitude": -122.3321,
