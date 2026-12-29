@@ -447,9 +447,11 @@ function renderAlerts(snapshot) {
     const zones = (alert.zones || [])
       .map((z) => `<span class="badge badge-muted">${escapeHtml(z)}</span>`)
       .join(" ");
+    const validStart = alert.onset_utc || alert.effective_utc;
+    const validEnd = alert.ends_utc || alert.expires_utc;
     const validText = [
-      alert.onset_utc ? `From ${fmtDateTime(alert.onset_utc, tz)}` : null,
-      alert.expires_utc ? `Until ${fmtDateTime(alert.expires_utc, tz)}` : null,
+      validStart ? `From ${fmtDateTime(validStart, tz)}` : null,
+      validEnd ? `Until ${fmtDateTime(validEnd, tz)}` : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -773,8 +775,8 @@ function collectChartAlertRegions(snapshot, tMin, tMax) {
   const regions = [];
   for (const a of snapshot?.alerts?.nws || []) {
     const start = new Date(a.onset_utc || a.effective_utc || snapshot.meta.generated_at_utc).getTime();
-    const end = new Date(a.expires_utc || a.ends_utc || tMax).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end) || end <= tMin || start >= tMax) continue;
+    const end = new Date(a.ends_utc || a.expires_utc || tMax).getTime();
+    if (Number.isNaN(start) || Number.isNaN(end) || end <= start || end <= tMin || start >= tMax) continue;
     const sev = (a.severity || "").toLowerCase();
     regions.push({
       start: Math.max(start, tMin),
@@ -850,7 +852,7 @@ function astroMarkerGlyph(x, y, kind) {
   </g>`;
 }
 
-function buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH) {
+function buildDayNightSegments(snapshot, tMin, tMax) {
   // Use open_meteo_daily sunrise/sunset as the single consistent source (matches top-rail sun icons);
   // fall back to astronomy.sun_moon only if daily forecast has no sun times.
   const events = [];
@@ -864,7 +866,7 @@ function buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH) {
     if (sm?.sunset_utc) events.push({ ms: new Date(sm.sunset_utc).getTime(), isDay: false });
   }
   events.sort((a, b) => a.ms - b.ms);
-  if (!events.length) return "";
+  if (!events.length) return [];
 
   // Collapse any consecutive same-state events so duplicate sources can never invert bands
   const unique = [];
@@ -881,17 +883,23 @@ function buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH) {
   }
 
   const inRange = unique.filter((e) => e.ms > tMin && e.ms < tMax);
-  const segments = [{ ms: tMin, isDay: curIsDay }, ...inRange, { ms: tMax, isDay: curIsDay }];
-  const rects = [];
-  for (let i = 0; i < segments.length - 1; i++) {
-    const x1 = xOf(segments[i].ms);
-    const x2 = xOf(segments[i + 1].ms);
-    const cls = segments[i].isDay ? "chart-day-band" : "chart-night-band";
-    rects.push(
-      `<rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="${tempH}"/>`
-    );
+  const points = [{ ms: tMin, isDay: curIsDay }, ...inRange, { ms: tMax, isDay: curIsDay }];
+  const segments = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    segments.push({ start: points[i].ms, end: points[i + 1].ms, isDay: points[i].isDay });
   }
-  return rects.join("");
+  return segments;
+}
+
+function buildDayNightBands(segments, xOf, padT, tempH) {
+  return segments
+    .map((seg) => {
+      const x1 = xOf(seg.start);
+      const x2 = xOf(seg.end);
+      const cls = seg.isDay ? "chart-day-band" : "chart-night-band";
+      return `<rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="${tempH}"/>`;
+    })
+    .join("");
 }
 
 function renderHourlyChart(snapshot) {
@@ -963,7 +971,8 @@ function renderHourlyChart(snapshot) {
   const barW = Math.max(5, (plotW / hourly.length) * 0.72);
 
   // Warm daytime tint & cool nighttime tint transitioning at sunrise/sunset
-  const dayNightBands = buildDayNightBands(snapshot, tMin, tMax, xOf, padT, tempH);
+  const dayNightSegments = buildDayNightSegments(snapshot, tMin, tMax);
+  const dayNightBands = buildDayNightBands(dayNightSegments, xOf, padT, tempH);
 
   // Alert colored regions
   const alertRegions = collectChartAlertRegions(snapshot, tMin, tMax);
@@ -1126,45 +1135,82 @@ function renderHourlyChart(snapshot) {
     }
   });
 
-  // Annotate each local day's high & low temperature (first occurrence when flattened at rounded min/max)
-  const dayBuckets = new Map();
-  hourly.forEach((pt, i) => {
-    const v = displayTemps[i];
-    if (v == null) return;
-    const rv = Math.round(v);
-    const dk = localDateKey(pt.time_utc, tz);
-    if (!dk) return;
-    if (!dayBuckets.has(dk)) {
-      dayBuckets.set(dk, { minIdx: i, maxIdx: i, minVal: rv, maxVal: rv, count: 0 });
-    }
-    const b = dayBuckets.get(dk);
-    b.count += 1;
-    if (rv < b.minVal) {
-      b.minVal = rv;
-      b.minIdx = i;
-    }
-    if (rv > b.maxVal) {
-      b.maxVal = rv;
-      b.maxIdx = i;
-    }
-  });
-
+  // Annotate each daytime high & overnight low aligned to sunrise/sunset bands
+  // (first occurrence when flattened at rounded min/max; small post-sunrise/sunset lag buffer)
   const extremes = [];
-  for (const b of dayBuckets.values()) {
-    if (b.count < 6) continue; // only annotate days with a substantial slice of the 48h window
-    const xMax = xOf(times[b.maxIdx]);
-    const yMaxPt = yTempOf(displayTemps[b.maxIdx]);
+  const pushHigh = (idx, val) => {
+    const xMax = xOf(times[idx]);
+    const yMaxPt = yTempOf(displayTemps[idx]);
     extremes.push(
       `<circle cx="${xMax.toFixed(1)}" cy="${yMaxPt.toFixed(1)}" r="4.5" fill="#ea580c"/>` +
-        `<text class="chart-temp-label" x="${xMax.toFixed(1)}" y="${Math.max(padT + 18, yMaxPt - 10).toFixed(1)}" text-anchor="middle">${b.maxVal}°</text>`
+        `<text class="chart-temp-label" x="${xMax.toFixed(1)}" y="${Math.max(padT + 18, yMaxPt - 10).toFixed(1)}" text-anchor="middle">${val}°</text>`
     );
-    if (b.minIdx !== b.maxIdx) {
-      const xMin = xOf(times[b.minIdx]);
-      const yMinPt = yTempOf(displayTemps[b.minIdx]);
-      extremes.push(
-        `<circle cx="${xMin.toFixed(1)}" cy="${yMinPt.toFixed(1)}" r="4.5" fill="#2563eb"/>` +
-          `<text class="chart-temp-label" x="${xMin.toFixed(1)}" y="${Math.min(padT + tempH - 4, yMinPt + 21).toFixed(1)}" text-anchor="middle">${b.minVal}°</text>`
-      );
+  };
+  const pushLow = (idx, val) => {
+    const xMin = xOf(times[idx]);
+    const yMinPt = yTempOf(displayTemps[idx]);
+    extremes.push(
+      `<circle cx="${xMin.toFixed(1)}" cy="${yMinPt.toFixed(1)}" r="4.5" fill="#2563eb"/>` +
+        `<text class="chart-temp-label" x="${xMin.toFixed(1)}" y="${Math.min(padT + tempH - 4, yMinPt + 21).toFixed(1)}" text-anchor="middle">${val}°</text>`
+    );
+  };
+
+  if (dayNightSegments.length) {
+    const NIGHT_DAWN_LAG_MS = 90 * 60 * 1000; // overnight lows often bottom out just after sunrise
+    const DAY_DUSK_LAG_MS = 60 * 60 * 1000;
+    for (const seg of dayNightSegments) {
+      let inSegCount = 0;
+      for (let i = 0; i < hourly.length; i++) {
+        if (displayTemps[i] == null) continue;
+        if (times[i] >= seg.start && times[i] <= seg.end) inSegCount += 1;
+      }
+      if (inSegCount < 4) continue; // skip short partial stubs at the chart edges
+
+      const lagMs = seg.isDay ? DAY_DUSK_LAG_MS : NIGHT_DAWN_LAG_MS;
+      const searchEnd = seg.end < tMax ? Math.min(tMax, seg.end + lagMs) : seg.end;
+      let bestIdx = -1;
+      let bestVal = seg.isDay ? -Infinity : Infinity;
+      for (let i = 0; i < hourly.length; i++) {
+        if (displayTemps[i] == null) continue;
+        if (times[i] < seg.start || times[i] > searchEnd) continue;
+        const rv = Math.round(displayTemps[i]);
+        if (seg.isDay ? rv > bestVal : rv < bestVal) {
+          bestVal = rv;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        if (seg.isDay) pushHigh(bestIdx, bestVal);
+        else pushLow(bestIdx, bestVal);
+      }
+    }
+  } else {
+    // Fallback when sunrise/sunset data is unavailable: bucket by local calendar day
+    const dayBuckets = new Map();
+    hourly.forEach((pt, i) => {
+      const v = displayTemps[i];
+      if (v == null) return;
+      const rv = Math.round(v);
+      const dk = localDateKey(pt.time_utc, tz);
+      if (!dk) return;
+      if (!dayBuckets.has(dk)) {
+        dayBuckets.set(dk, { minIdx: i, maxIdx: i, minVal: rv, maxVal: rv, count: 0 });
+      }
+      const b = dayBuckets.get(dk);
+      b.count += 1;
+      if (rv < b.minVal) {
+        b.minVal = rv;
+        b.minIdx = i;
+      }
+      if (rv > b.maxVal) {
+        b.maxVal = rv;
+        b.maxIdx = i;
+      }
+    });
+    for (const b of dayBuckets.values()) {
+      if (b.count < 6) continue;
+      pushHigh(b.maxIdx, b.maxVal);
+      if (b.minIdx !== b.maxIdx) pushLow(b.minIdx, b.minVal);
     }
   }
 
