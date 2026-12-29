@@ -1,12 +1,12 @@
 # Weather Dashboard (`blewett_weather`)
 
-A plain, zero-build static weather dashboard for pure-metric JSON snapshots produced by [`eiderman/weatherstation`](https://github.com/eiderman/weatherstation). Drop it beside a single `weather.json` or a multi-site `weather/` directory—on GitHub Pages or straight off local disk—and it stays current on its own.
+A plain, zero-build static weather dashboard for pure-metric JSON snapshots produced by [`eiderman/weather-feed`](https://github.com/eiderman/weather-feed). Drop it beside a single `weather.json` or a multi-site `weather/` directory—on GitHub Pages or straight off local disk—and it stays current on its own.
 
 **Live example:** https://eiderman.github.io/blewett_weather/
 
 ## Why
 
-Ordinary weather apps assume a town. This dashboard started for Old Blewett Pass in Washington's Cascades—where elevation, ridges, and a seam between two NWS zones regularly trip up single-zone forecasts—and grew into a general client for any site [`weatherstation`](https://github.com/eiderman/weatherstation) publishes. It brings together elevation-adjusted forecasts, single or merged NWS zones, observed SNOTEL snowpack (kept separate from forecasts), wildfire smoke, and dark-hours aurora and meteor forecasts.
+Ordinary weather apps assume a town. This dashboard started for Old Blewett Pass in Washington's Cascades—where elevation, ridges, and a seam between two NWS zones regularly trip up single-zone forecasts—and grew into a general client for any site [`weather-feed`](https://github.com/eiderman/weather-feed) publishes. It brings together elevation-adjusted forecasts, single or merged NWS zones, observed SNOTEL snowpack (kept separate from forecasts), wildfire smoke, and dark-hours aurora and meteor forecasts.
 
 ## Multi-Site & Directory Formats
 
@@ -31,7 +31,7 @@ Both GitHub Pages publishing and `weatherstation publish --no-git` (local-only d
 
 ## Data Sources
 
-Configured per site in [`eiderman/weatherstation`](https://github.com/eiderman/weatherstation):
+Configured per site in [`eiderman/weather-feed`](https://github.com/eiderman/weather-feed):
 
 - **Open-Meteo** — Worldwide elevation-adjusted forecasts, solar/UV, freezing level, snowfall, and air quality.
 - **NOAA / NWS** — Alerts and zone forecast prose (single auto-detected zone or merged border zones).

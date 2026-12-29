@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Zero-build static weather dashboard for pure-metric snapshots produced by [`eiderman/weatherstation`](https://github.com/eiderman/weatherstation) (hosted on GitHub Pages or served alongside local-only `--no-git` output).
+Zero-build static weather dashboard for pure-metric snapshots produced by [`eiderman/weather-feed`](https://github.com/eiderman/weather-feed) (hosted on GitHub Pages or served alongside local-only `--no-git` output).
 
 ## Local Preview & QA
 
