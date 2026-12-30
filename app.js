@@ -549,11 +549,21 @@ function windGustInfo(gustMps) {
   return { mph, term: "", cls: "wind-calm", barColor: "transparent" };
 }
 
-function kpStyle(kp) {
+// Server-published, location-dependent aurora visibility thresholds (defaults if absent).
+function auroraThresholds(snapshot) {
+  const v = snapshot?.aurora?.visibility_thresholds || {};
+  return {
+    kpMin: v.kp_min ?? 5,
+    kpPrimeMin: v.kp_prime_min ?? 6,
+    gMin: v.g_scale_min ?? 1,
+    gPrimeMin: v.g_scale_prime_min ?? 2,
+  };
+}
+
+function kpStyle(kp, th = { kpMin: 5, kpPrimeMin: 6 }) {
   if (kp == null) return { cls: "kp-quiet", label: "—", barCls: "" };
-  if (kp >= 6) return { cls: "kp-storm-txt", label: "Strong Storm", barCls: "kp-storm" };
-  if (kp >= 5) return { cls: "kp-g1-txt", label: "G1 Storm", barCls: "kp-active" };
-  if (kp >= 4) return { cls: "kp-active-txt", label: "Active", barCls: "kp-active" };
+  if (kp >= th.kpPrimeMin) return { cls: "kp-storm-txt", label: "Strong Aurora", barCls: "kp-storm" };
+  if (kp >= th.kpMin) return { cls: "kp-g1-txt", label: "Aurora Possible", barCls: "kp-active" };
   return { cls: "kp-quiet", label: "Quiet", barCls: "" };
 }
 
@@ -705,7 +715,7 @@ function renderCurrent(snapshot) {
   const tonightPeakKp = findTonightPeakKp(snapshot);
   if (tonightPeakKp || snapshot.aurora?.observed_kp != null) {
     const kpVal = tonightPeakKp ? tonightPeakKp.kp : snapshot.aurora.observed_kp;
-    const ks = kpStyle(kpVal);
+    const ks = kpStyle(kpVal, auroraThresholds(snapshot));
     metrics.push({
       label: "Tonight's Aurora",
       tag: `<span class="source-tag">${escapeHtml(ks.label)}</span>`,
@@ -1384,18 +1394,16 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
   const win = windows.find((w) => localDateKey(w.start_utc, tz) === dateStr);
   if (!win) return null;
 
-  const wStart = new Date(win.start_utc).getTime();
-  const wEnd = new Date(win.end_utc).getTime();
-
-  // Check if a synthetic opportunity alert matches this night
+  // Night opportunities come solely from server-published synthetic alerts.
   const synAlerts = snapshot?.alerts?.synthetic || [];
   for (const a of synAlerts) {
     if (alertToneForSynthetic(a) !== "opportunity") continue;
     if (a.valid_from_utc && localDateKey(a.valid_from_utc, tz) === dateStr) {
       if (a.category === "aurora") {
+        const th = auroraThresholds(snapshot);
         const kp = a.metrics?.kp != null ? `Kp ${a.metrics.kp}` : "Active";
         const highIntensity =
-          a.severity === "prime" || (a.metrics?.kp != null && a.metrics.kp >= 6) || (a.metrics?.g_scale != null && a.metrics.g_scale >= 2);
+          a.severity === "prime" || (a.metrics?.kp != null && a.metrics.kp >= th.kpPrimeMin) || (a.metrics?.g_scale != null && a.metrics.g_scale >= th.gPrimeMin);
         return {
           type: "aurora",
           icon: highIntensity ? "aurora-night-red" : "aurora-night",
@@ -1415,54 +1423,6 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
           secondary: nightCloudPct != null ? `~${Math.round(nightCloudPct)}% clouds` : "Clear skies",
           isPrime: a.severity === "prime",
           accent: a.severity === "prime" ? "green" : "blue",
-        };
-      }
-    }
-  }
-
-  // Fallback check directly on dark-hour Kp forecast + clear skies
-  const clearEnoughForAurora = nightCloudPct != null && nightCloudPct <= 40;
-  if (clearEnoughForAurora && snapshot?.aurora?.kp_forecast) {
-    let maxKp = 0;
-    for (const pt of snapshot.aurora.kp_forecast) {
-      const t0 = new Date(pt.time_utc).getTime();
-      const t1 = t0 + 3 * 3600 * 1000;
-      if (t0 < wEnd && t1 > wStart && pt.kp > maxKp) {
-        maxKp = pt.kp;
-      }
-    }
-    if (maxKp >= 5.0) {
-      const highIntensity = maxKp >= 6.0 && nightCloudPct <= 25;
-      return {
-        type: "aurora",
-        icon: highIntensity ? "aurora-night-red" : "aurora-night",
-        pill: highIntensity ? "Strong Aurora" : "Aurora",
-        primary: `Aurora (Kp ${maxKp.toFixed(1)})`,
-        secondary: `~${Math.round(nightCloudPct)}% clouds`,
-        isPrime: highIntensity,
-        accent: highIntensity ? "red" : "green",
-      };
-    }
-  }
-
-  // Fallback check on meteor shower peak overlapping this night + clear skies
-  const clearEnoughForMeteors = nightCloudPct != null && nightCloudPct <= 35;
-  const moonPct = snapshot?.astronomy?.sun_moon?.moon_illumination_pct ?? 100;
-  if (clearEnoughForMeteors && moonPct <= 50 && snapshot?.astronomy?.meteor_showers) {
-    for (const s of snapshot.astronomy.meteor_showers) {
-      if (s.zhr < 20 || !s.peak_utc) continue;
-      const peakMs = new Date(s.peak_utc).getTime();
-      const halfMs = (Math.max(s.peak_duration_hours || 12, 1) * 3600 * 1000) / 2;
-      if (peakMs - halfMs <= wEnd && peakMs + halfMs >= wStart) {
-        const isPrime = s.zhr >= 60 && nightCloudPct <= 20 && moonPct <= 25;
-        return {
-          type: "meteor",
-          icon: "meteor-night",
-          pill: isPrime ? "Prime Meteors" : "Meteors",
-          primary: `${s.name} Peak`,
-          secondary: `ZHR ~${s.zhr} · ${Math.round(nightCloudPct)}% clouds`,
-          isPrime,
-          accent: isPrime ? "green" : "blue",
         };
       }
     }
@@ -1919,7 +1879,7 @@ function renderNightSkyTab(snapshot) {
       label: "Observed Kp",
       valueHtml:
         aurora?.observed_kp != null
-          ? `<span class="${kpStyle(aurora.observed_kp).cls}">Kp ${aurora.observed_kp.toFixed(1)}</span>`
+          ? `<span class="${kpStyle(aurora.observed_kp, auroraThresholds(snapshot)).cls}">Kp ${aurora.observed_kp.toFixed(1)}</span>`
           : "—",
       detail: aurora?.forecast_kp_max != null ? `72h max: Kp ${aurora.forecast_kp_max.toFixed(1)}` : "",
     },
@@ -1952,10 +1912,10 @@ function renderNightSkyTab(snapshot) {
       })
       .map((h) => h.cloud_cover);
     const avgCloud = mean(clouds);
-    const ks = kpStyle(pt.kp);
+    const ks = kpStyle(pt.kp, auroraThresholds(snapshot));
     const barWidth = Math.min(100, Math.round((pt.kp / 9) * 100));
     const rowClasses = [
-      pt.in_darkness && pt.kp >= 5 ? "row-highlight" : "",
+      pt.in_darkness && pt.kp >= auroraThresholds(snapshot).kpMin ? "row-highlight" : "",
       isNewNight ? "night-sep" : "",
     ]
       .filter(Boolean)
@@ -2021,7 +1981,7 @@ function renderNightSkyTab(snapshot) {
         if (!peakPt || pt.kp > peakPt.kp) peakPt = pt;
       }
     }
-    const ks = kpStyle(peakPt?.kp ?? null);
+    const ks = kpStyle(peakPt?.kp ?? null, auroraThresholds(snapshot));
 
     // Nighttime cloud cover (when inside 48h hourly forecast)
     const nightClouds = hourly
@@ -2042,7 +2002,7 @@ function renderNightSkyTab(snapshot) {
       return dk && s.peak_date === dk;
     });
 
-    const isHighlight = (peakPt && peakPt.kp >= 5) || nightShowers.length > 0;
+    const isHighlight = (peakPt && peakPt.kp >= auroraThresholds(snapshot).kpMin) || nightShowers.length > 0;
     const peakText = peakPt
       ? `<span class="${ks.cls}">Kp ${peakPt.kp.toFixed(1)}</span> <span class="section-sub">at ${fmtTime(peakPt.time_utc, tz, { hour: "numeric" })}</span>`
       : `<span class="section-sub">No Kp forecast</span>`;
