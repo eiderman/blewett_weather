@@ -1,3 +1,5 @@
+import { t } from "./strings.js";
+
 const UNIT_STORAGE_KEY = "blewett_weather_unit";
 const SITE_STORAGE_KEY = "weather_dashboard_site";
 const STALE_THRESHOLD_MIN = 75;
@@ -450,19 +452,19 @@ function renderAlerts(snapshot) {
     const validStart = alert.onset_utc || alert.effective_utc;
     const validEnd = alert.ends_utc || alert.expires_utc;
     const validText = [
-      validStart ? `From ${fmtDateTime(validStart, tz)}` : null,
-      validEnd ? `Until ${fmtDateTime(validEnd, tz)}` : null,
+      validStart ? t("alerts.from", { time: fmtDateTime(validStart, tz) }) : null,
+      validEnd ? t("alerts.until", { time: fmtDateTime(validEnd, tz) }) : null,
     ]
       .filter(Boolean)
       .join(" · ");
 
     cards.push(`
       <article class="alert-card tone-hazard ${escapeHtml(sevClass)}">
-        <img class="alert-icon" src="${alertIconForNws(alert)}" alt="${escapeHtml(alert.event || "NWS Alert")}">
+        <img class="alert-icon" src="${alertIconForNws(alert)}" alt="${escapeHtml(alert.event || t("alerts.defaultNwsTitle"))}">
         <div>
           <div class="alert-head">
-            <h3 class="alert-title">${escapeHtml(alert.event || "NWS Alert")}</h3>
-            <span class="badge badge-err">${escapeHtml(alert.severity || "Alert")}</span>
+            <h3 class="alert-title">${escapeHtml(alert.event || t("alerts.defaultNwsTitle"))}</h3>
+            <span class="badge badge-err">${escapeHtml(alert.severity || t("alerts.defaultSeverity"))}</span>
             ${zones}
           </div>
           ${alert.headline ? `<p class="alert-summary"><strong>${escapeHtml(alert.headline)}</strong></p>` : ""}
@@ -491,8 +493,8 @@ function renderAlerts(snapshot) {
             ? "badge-blue"
             : "badge-warn";
     const validText = [
-      alert.valid_from_utc ? `From ${fmtDateTime(alert.valid_from_utc, tz)}` : null,
-      alert.valid_until_utc ? `Until ${fmtDateTime(alert.valid_until_utc, tz)}` : null,
+      alert.valid_from_utc ? t("alerts.from", { time: fmtDateTime(alert.valid_from_utc, tz) }) : null,
+      alert.valid_until_utc ? t("alerts.until", { time: fmtDateTime(alert.valid_until_utc, tz) }) : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -505,14 +507,14 @@ function renderAlerts(snapshot) {
           <div class="alert-head">
             <h3 class="alert-title">${escapeHtml(alert.title)}</h3>
             <span class="badge ${badgeClass}">${escapeHtml(alert.severity)}</span>
-            ${tone === "opportunity" ? `<span class="badge badge-ok">Viewing Opportunity</span>` : ""}
+            ${tone === "opportunity" ? `<span class="badge badge-ok">${escapeHtml(t("alerts.viewingOpportunity"))}</span>` : ""}
           </div>
           <p class="alert-summary">${escapeHtml(alert.summary)}</p>
           <div class="alert-meta">
             ${validText ? `<span>${escapeHtml(validText)}</span>` : ""}
             ${
               detailsUrl
-                ? `<a href="${escapeHtml(detailsUrl)}" target="_blank" rel="noopener noreferrer">Event details &rarr;</a>`
+                ? `<a href="${escapeHtml(detailsUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("alerts.eventDetails"))} &rarr;</a>`
                 : ""
             }
           </div>
@@ -782,7 +784,8 @@ function collectChartAlertRegions(snapshot, tMin, tMax) {
       start: Math.max(start, tMin),
       end: Math.min(end, tMax),
       kind: sev === "moderate" || sev === "minor" ? "advisory" : "hazard",
-      label: a.event || "NWS Alert",
+      label: a.event || t("alerts.defaultNwsTitle"),
+      icon: alertIconForNws(a),
     });
   }
   for (const a of snapshot?.alerts?.synthetic || []) {
@@ -795,6 +798,7 @@ function collectChartAlertRegions(snapshot, tMin, tMax) {
       end: Math.min(end, tMax),
       kind: tone === "opportunity" ? "opportunity" : a.severity === "watch" ? "hazard" : "advisory",
       label: a.title,
+      icon: alertIconForSynthetic(a),
     });
   }
   return regions;
@@ -842,7 +846,7 @@ function collectAstroMarkers(snapshot, tMin, tMax) {
 function astroMarkerGlyph(x, y, kind) {
   const isSun = kind === "sunrise" || kind === "sunset";
   const isUp = kind === "sunrise" || kind === "moonrise";
-  const label = isSun ? (isUp ? "Sunrise" : "Sunset") : isUp ? "Moonrise" : "Moonset";
+  const label = isSun ? (isUp ? t("astro.sunrise") : t("astro.sunset")) : isUp ? t("astro.moonrise") : t("astro.moonset");
   const emoji = isSun ? "☀" : "🌙";
   const arrow = isUp ? "↑" : "↓";
   const color = isSun ? "#d97706" : "#2563eb";
@@ -952,10 +956,28 @@ function renderHourlyChart(snapshot) {
 
   // Layout: Top Temperature Panel + Bottom Precip Panel + Sleek Wind Gust Ribbon
   const W = 920;
-  const H = 342;
   const padL = 58;
   const padR = 56;
+  const plotW = W - padL - padR;
+
+  const xOf = (ms) => padL + ((ms - tMin) / tSpan) * plotW;
+
+  // Alert colored regions (bands behind chart; single row of icons above astro rail)
+  const alertRegions = collectChartAlertRegions(snapshot, tMin, tMax).sort(
+    (a, b) => a.start - b.start || b.end - a.end
+  );
+  const alertIconSize = 22;
+  const alertIconGap = 5;
+  let prevIconRight = -Infinity;
+  const alertIconMeta = alertRegions.map((r) => {
+    const desiredX = Math.max(padL, xOf(r.start) + 2);
+    const iconX = Math.min(W - alertIconSize - 4, Math.max(desiredX, prevIconRight + alertIconGap));
+    prevIconRight = iconX + alertIconSize;
+    return { r, iconX };
+  });
+
   const padT = 44;
+  const H = 342;
   const tempH = 162;
   const gapY = 20;
   const precipTop = padT + tempH + gapY;
@@ -964,9 +986,7 @@ function renderHourlyChart(snapshot) {
   const windTop = precipBottom + 10;
   const windH = 11;
   const windBottom = windTop + windH;
-  const plotW = W - padL - padR;
 
-  const xOf = (ms) => padL + ((ms - tMin) / tSpan) * plotW;
   const yTempOf = (val) => padT + ((yMax - val) / ySpan) * tempH;
   const barW = Math.max(5, (plotW / hourly.length) * 0.72);
 
@@ -974,8 +994,9 @@ function renderHourlyChart(snapshot) {
   const dayNightSegments = buildDayNightSegments(snapshot, tMin, tMax);
   const dayNightBands = buildDayNightBands(dayNightSegments, xOf, padT, tempH);
 
-  // Alert colored regions
-  const alertRegions = collectChartAlertRegions(snapshot, tMin, tMax);
+  // Alert colored bands and single-line icons
+  const alertColor = (kind) =>
+    kind === "opportunity" ? "#16a34a" : kind === "advisory" ? "#d97706" : "#dc2626";
   const alertBands = alertRegions
     .map((r) => {
       const x1 = xOf(r.start);
@@ -987,11 +1008,25 @@ function renderHourlyChart(snapshot) {
           : r.kind === "advisory"
             ? "chart-alert-band-advisory"
             : "chart-alert-band-hazard";
-      const strokeColor = r.kind === "opportunity" ? "#16a34a" : r.kind === "advisory" ? "#d97706" : "#dc2626";
+      const strokeColor = alertColor(r.kind);
       return `
         <rect class="${cls}" x="${x1.toFixed(1)}" y="${padT}" width="${w.toFixed(1)}" height="${tempH}"/>
         <line x1="${x1.toFixed(1)}" y1="${padT}" x2="${(x1 + w).toFixed(1)}" y2="${padT}" stroke="${strokeColor}" stroke-width="3"/>
-        <text class="chart-alert-label" x="${(x1 + 4).toFixed(1)}" y="${padT - 22}" fill="${strokeColor}">${escapeHtml(r.label)}</text>
+      `;
+    })
+    .join("");
+  const alertIconY = padT + 6;
+  const alertLabels = alertIconMeta
+    .map(({ r, iconX }) => {
+      const strokeColor = alertColor(r.kind);
+      const label = escapeHtml(r.label);
+      const x = iconX.toFixed(1);
+      return `
+        <g>
+          <title>${label}</title>
+          <rect x="${(iconX - 1.5).toFixed(1)}" y="${alertIconY - 1.5}" width="${alertIconSize + 3}" height="${alertIconSize + 3}" rx="5" fill="none" stroke="${strokeColor}" stroke-width="1.5"/>
+          <image href="${escapeHtml(r.icon)}" x="${x}" y="${alertIconY}" width="${alertIconSize}" height="${alertIconSize}" preserveAspectRatio="xMidYMid meet"/>
+        </g>
       `;
     })
     .join("");
@@ -1216,11 +1251,11 @@ function renderHourlyChart(snapshot) {
 
   // Legend
   const legendItems = [
-    `<span class="legend-item"><span class="legend-swatch" style="background:#ea580c"></span>Temp</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>Feels</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#6ba3be"></span>Snow</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#2563eb"></span>Rain</span>`,
-    `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>Precip %</span>`,
+    `<span class="legend-item"><span class="legend-swatch" style="background:#ea580c"></span>${escapeHtml(t("chart.legend.temp"))}</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>${escapeHtml(t("chart.legend.feels"))}</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#6ba3be"></span>${escapeHtml(t("chart.legend.snow"))}</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-bar" style="background:#2563eb"></span>${escapeHtml(t("chart.legend.rain"))}</span>`,
+    `<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#64748b"></span>${escapeHtml(t("chart.legend.precipProb"))}</span>`,
   ];
   if (freezeVal > yMin && freezeVal < yMax) {
     legendItems.push(`<span class="legend-item"><span class="legend-swatch is-dashed" style="color:#3b82f6"></span>${freezeVal}°</span>`);
@@ -1228,11 +1263,12 @@ function renderHourlyChart(snapshot) {
   legendEl.innerHTML = legendItems.join("");
 
   wrap.innerHTML = `
-    <svg id="meteogram-svg" class="meteogram-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="48-hour temperature and precipitation forecast">
+    <svg id="meteogram-svg" class="meteogram-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(t("chart.ariaLabel"))}">
       ${dayNightBands}
       ${alertBands}
       ${gridLines.join("")}
       ${astroSvg}
+      ${alertLabels}
       ${freezeLine}
       ${feelsPath ? `<path d="${feelsPath}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 4"/>` : ""}
       ${tempPath ? `<path d="${tempPath}" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
@@ -1245,11 +1281,11 @@ function renderHourlyChart(snapshot) {
       <rect id="chart-hit" x="${padL}" y="${padT}" width="${plotW}" height="${windBottom - padT}" fill="transparent" style="cursor:crosshair"/>
     </svg>
     <div class="gust-legend">
-      <strong>Gusts:</strong>
-      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#fde047"></span>Breezy (15–19 mph)</span>
-      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#d97706"></span>Gusty (20–24 mph)</span>
-      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#ea580c"></span>Windy (25–34 mph)</span>
-      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#dc2626"></span>Very Windy / Strong (35+ mph)</span>
+      <strong>${escapeHtml(t("chart.gusts.label"))}</strong>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#fde047"></span>${escapeHtml(t("chart.gusts.breezy"))}</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#d97706"></span>${escapeHtml(t("chart.gusts.gusty"))}</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#ea580c"></span>${escapeHtml(t("chart.gusts.windy"))}</span>
+      <span class="legend-item"><span class="legend-swatch is-bar" style="background:#dc2626"></span>${escapeHtml(t("chart.gusts.strong"))}</span>
     </div>
   `;
 
@@ -1258,9 +1294,11 @@ function renderHourlyChart(snapshot) {
   const hit = document.getElementById("chart-hit");
   const crosshair = document.getElementById("chart-crosshair");
   const dot = document.getElementById("chart-dot");
-  const defaultReadout = `48h range ${Math.round(rawMin)}° to ${Math.round(rawMax)}°${state.unit === "imperial" ? "F" : "C"}${
-    hasSnow ? ` · Total snow ${fmtSnowfallMm(snowVals.reduce((a, b) => a + b, 0))}` : ""
-  }`;
+  const defaultReadout = `${t("chart.readout.default", {
+    min: Math.round(rawMin),
+    max: Math.round(rawMax),
+    unit: state.unit === "imperial" ? "F" : "C",
+  })}${hasSnow ? ` · ${t("chart.readout.totalSnow", { amount: fmtSnowfallMm(snowVals.reduce((a, b) => a + b, 0)) })}` : ""}`;
   readoutEl.textContent = defaultReadout;
 
   const updateHover = (clientX) => {
@@ -1373,7 +1411,7 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
           type: "meteor",
           icon: "meteor-night",
           pill: a.severity === "prime" ? "Prime Meteors" : "Meteors",
-          primary: a.title.replace(" Viewing Opportunity", "").replace(" Viewing", ""),
+          primary: a.title.replace(t("nightsky.stripViewingOpportunity"), "").replace(t("nightsky.stripViewing"), ""),
           secondary: nightCloudPct != null ? `~${Math.round(nightCloudPct)}% clouds` : "Clear skies",
           isPrime: a.severity === "prime",
           accent: a.severity === "prime" ? "green" : "blue",
