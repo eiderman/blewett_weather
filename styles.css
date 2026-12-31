@@ -1130,10 +1130,6 @@ body {
   font-weight: 700;
 }
 
-.sp-axis-depth {
-  fill: #7c3aed;
-}
-
 .sp-month-line {
   stroke: var(--border);
   stroke-width: 1;
@@ -1255,7 +1251,6 @@ body {
 .sp-sw-depth { background: #7c3aed; }
 
 @media (prefers-color-scheme: dark) {
-  .sp-axis-depth { fill: #a78bfa; }
   .sp-band-por { fill: #94a3b8; fill-opacity: 0.14; }
   .sp-band-p10-90 { fill: #60a5fa; fill-opacity: 0.16; }
   .sp-band-p30-70 { fill: #3b82f6; fill-opacity: 0.22; }

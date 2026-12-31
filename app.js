@@ -1962,9 +1962,9 @@ function renderSnowpackHistory(mountEl) {
   const hasDepth = Boolean(dep && (dep.current_wy || dep.median));
   const showDepth = hasDepth && sh.showDepth;
 
-  const sweUnit = state.unit === "imperial" ? "in" : "mm";
-  const depUnit = state.unit === "imperial" ? "in" : "cm";
-  const toSweDisplay = (mm) => (mm == null ? null : state.unit === "imperial" ? mmToIn(mm) : mm);
+  const axisUnit = state.unit === "imperial" ? "in" : showDepth ? "cm" : "mm";
+  const toSweDisplay = (mm) =>
+    mm == null ? null : state.unit === "imperial" ? mmToIn(mm) : showDepth ? mm / 10 : mm;
   const toDepDisplay = (m) => (m == null ? null : state.unit === "imperial" ? mToIn(m) : m * 100);
 
   const fan =
@@ -1972,65 +1972,54 @@ function renderSnowpackHistory(mountEl) {
       ? buildFanProjectionSeries(hist.trajectory?.swe_fan_mm, dayIndexMap)
       : null;
 
-  // Convert SWE arrays into display units
+  // Convert SWE & depth arrays into the shared Y-axis display unit
   const sweSeries = {};
   for (const key of ["por_min", "por_max", "p10", "p30", "median", "p70", "p90", "current_wy", "previous_wy"]) {
     sweSeries[key] = Array.isArray(swe[key]) ? swe[key].map(toSweDisplay) : new Array(N).fill(null);
   }
+  const depCur = hasDepth && Array.isArray(dep.current_wy) ? dep.current_wy.map(toDepDisplay) : [];
+  const depMed = hasDepth && Array.isArray(dep.median) ? dep.median.map(toDepDisplay) : [];
 
-  let maxSwe = 0;
+  let maxVal = 0;
   for (const key of ["por_max", "p90", "current_wy", "previous_wy"]) {
     for (const v of sweSeries[key]) {
-      if (v != null && v > maxSwe) maxSwe = v;
+      if (v != null && v > maxVal) maxVal = v;
     }
   }
   if (fan) {
     for (const pt of fan.points) {
       const v = toSweDisplay(pt.p75 ?? pt.median);
-      if (v != null && v > maxSwe) maxSwe = v;
+      if (v != null && v > maxVal) maxVal = v;
     }
   }
-  const sweStep = niceAxisStep(Math.max(maxSwe, state.unit === "imperial" ? 5 : 100), 5);
-  const sweMax = Math.max(sweStep * 2, Math.ceil((maxSwe * 1.05) / sweStep) * sweStep);
-
-  // Depth display arrays (if toggled on)
-  const depCur = hasDepth && Array.isArray(dep.current_wy) ? dep.current_wy.map(toDepDisplay) : [];
-  const depMed = hasDepth && Array.isArray(dep.median) ? dep.median.map(toDepDisplay) : [];
-  let maxDep = 0;
   if (showDepth) {
     for (const arr of [depCur, depMed]) {
       for (const v of arr) {
-        if (v != null && v > maxDep) maxDep = v;
+        if (v != null && v > maxVal) maxVal = v;
       }
     }
   }
-  const depStep = niceAxisStep(Math.max(maxDep, state.unit === "imperial" ? 20 : 50), 5);
-  const depMax = Math.max(depStep * 2, Math.ceil((maxDep * 1.08) / depStep) * depStep);
+  const minCeiling = state.unit === "imperial" ? 5 : showDepth ? 20 : 100;
+  const yStep = niceAxisStep(Math.max(maxVal, minCeiling), 5);
+  const yMax = Math.max(yStep * 2, Math.ceil((maxVal * 1.05) / yStep) * yStep);
 
-  // SVG geometry
+  // SVG geometry (single shared Y-axis)
   const W = 960;
   const H = 315;
   const padL = 56;
-  const padR = showDepth ? 56 : 22;
+  const padR = 22;
   const padT = 22;
   const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
   const xOf = (i) => padL + (i / (N - 1)) * plotW;
-  const ySweOf = (v) => padT + plotH - (v / sweMax) * plotH;
-  const yDepOf = (v) => padT + plotH - (v / depMax) * plotH;
+  const yOf = (v) => padT + plotH - (v / yMax) * plotH;
 
   // Grid & Y ticks
   const yTicks = [];
-  for (let v = 0; v <= sweMax + sweStep * 0.01; v += sweStep) {
+  for (let v = 0; v <= yMax + yStep * 0.01; v += yStep) {
     yTicks.push(v);
-  }
-  const depTicks = [];
-  if (showDepth) {
-    for (let v = 0; v <= depMax + depStep * 0.01; v += depStep) {
-      depTicks.push(v);
-    }
   }
 
   // Month ticks (1st of each month)
@@ -2043,12 +2032,12 @@ function renderSnowpackHistory(mountEl) {
   }
 
   // Build SVG paths
-  const porBandD = buildBandPath(sweSeries.por_min, sweSeries.por_max, xOf, ySweOf, feb29Idx);
-  const p1090BandD = buildBandPath(sweSeries.p10, sweSeries.p90, xOf, ySweOf, feb29Idx);
-  const p3070BandD = buildBandPath(sweSeries.p30, sweSeries.p70, xOf, ySweOf, feb29Idx);
-  const medianLineD = buildLinePath(sweSeries.median, xOf, ySweOf, feb29Idx);
-  const prevLineD = buildLinePath(sweSeries.previous_wy, xOf, ySweOf, feb29Idx);
-  const curLineD = buildLinePath(sweSeries.current_wy, xOf, ySweOf, feb29Idx);
+  const porBandD = buildBandPath(sweSeries.por_min, sweSeries.por_max, xOf, yOf, feb29Idx);
+  const p1090BandD = buildBandPath(sweSeries.p10, sweSeries.p90, xOf, yOf, feb29Idx);
+  const p3070BandD = buildBandPath(sweSeries.p30, sweSeries.p70, xOf, yOf, feb29Idx);
+  const medianLineD = buildLinePath(sweSeries.median, xOf, yOf, feb29Idx);
+  const prevLineD = buildLinePath(sweSeries.previous_wy, xOf, yOf, feb29Idx);
+  const curLineD = buildLinePath(sweSeries.current_wy, xOf, yOf, feb29Idx);
 
   // Latest observed point in current_wy
   let lastCurIdx = -1;
@@ -2066,19 +2055,19 @@ function renderSnowpackHistory(mountEl) {
     const bandPts = fan.points.filter((p) => p.p25 != null && p.p75 != null);
     if (bandPts.length > 1) {
       const top = bandPts
-        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.p75)).toFixed(1)}`)
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${yOf(toSweDisplay(p.p75)).toFixed(1)}`)
         .join("");
       const bot = bandPts
         .slice()
         .reverse()
-        .map((p) => `L${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.p25)).toFixed(1)}`)
+        .map((p) => `L${xOf(p.idx).toFixed(1)},${yOf(toSweDisplay(p.p25)).toFixed(1)}`)
         .join("");
       fanBandD = `${top}${bot}Z`;
     }
     const medPts = fan.points.filter((p) => p.median != null);
     if (medPts.length > 1) {
       fanMedianD = medPts
-        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.median)).toFixed(1)}`)
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${yOf(toSweDisplay(p.median)).toFixed(1)}`)
         .join("");
     }
   }
@@ -2087,9 +2076,9 @@ function renderSnowpackHistory(mountEl) {
   const predMeltDate = hist.trajectory?.outlook?.predicted_meltout_date?.median;
   const predMeltIdx = predMeltDate ? dayIndexMap.get(predMeltDate.slice(5)) : null;
 
-  // Depth overlay paths
-  const depMedD = showDepth ? buildLinePath(depMed, xOf, yDepOf, feb29Idx) : "";
-  const depCurD = showDepth ? buildLinePath(depCur, xOf, yDepOf, feb29Idx) : "";
+  // Depth overlay paths (on the same scale as SWE)
+  const depMedD = showDepth ? buildLinePath(depMed, xOf, yOf, feb29Idx) : "";
+  const depCurD = showDepth ? buildLinePath(depCur, xOf, yOf, feb29Idx) : "";
 
   const wy = hist.meta?.water_year;
   const baseStart = hist.meta?.baseline_start_year;
@@ -2099,7 +2088,8 @@ function renderSnowpackHistory(mountEl) {
   const porEnd = hist.meta?.por_end_year;
   const porCount = hist.meta?.por_year_count;
 
-  const defaultReadout = `WY ${wy || ""} SWE (${sweUnit})${baseStart && baseEnd ? ` vs ${baseStart}–${baseEnd} baseline` : ""} · Hover or tap chart for daily detail`;
+  const axisLabel = showDepth ? `SWE / Depth (${axisUnit})` : `SWE (${axisUnit})`;
+  const defaultReadout = `WY ${wy || ""} ${showDepth ? "SWE & Depth" : "SWE"} (${axisUnit})${baseStart && baseEnd ? ` vs ${baseStart}–${baseEnd} baseline` : ""} · Hover or tap chart for daily detail`;
 
   // Season stats cards
   const ss = hist.season_stats;
@@ -2184,10 +2174,10 @@ function renderSnowpackHistory(mountEl) {
     </div>
     <div class="snowpack-chart-wrap">
       <svg id="snowpack-svg" class="snowpack-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Water year snow water equivalent percentile chart">
-        <!-- Horizontal grid lines & left SWE Y-axis -->
+        <!-- Horizontal grid lines & shared left Y-axis -->
         ${yTicks
           .map((v) => {
-            const y = ySweOf(v).toFixed(1);
+            const y = yOf(v).toFixed(1);
             const label = state.unit === "imperial" ? `${Number(v.toFixed(1))}"` : `${Math.round(v)}`;
             return `
               <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid-line"/>
@@ -2195,21 +2185,7 @@ function renderSnowpackHistory(mountEl) {
             `;
           })
           .join("")}
-        <text x="${padL - 8}" y="${padT - 8}" text-anchor="end" class="sp-axis-unit">SWE (${sweUnit})</text>
-
-        <!-- Optional right Snow Depth Y-axis -->
-        ${
-          showDepth
-            ? `${depTicks
-                .map((v) => {
-                  const y = yDepOf(v).toFixed(1);
-                  const label = state.unit === "imperial" ? `${Math.round(v)}"` : `${Math.round(v)}`;
-                  return `<text x="${W - padR + 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="start" class="sp-axis-text sp-axis-depth">${label}</text>`;
-                })
-                .join("")}
-               <text x="${W - padR + 8}" y="${padT - 8}" text-anchor="start" class="sp-axis-unit sp-axis-depth">Depth (${depUnit})</text>`
-            : ""
-        }
+        <text x="${padL}" y="${padT - 8}" text-anchor="start" class="sp-axis-unit">${escapeHtml(axisLabel)}</text>
 
         <!-- Month vertical dividers & labels -->
         ${monthTicks
@@ -2255,7 +2231,7 @@ function renderSnowpackHistory(mountEl) {
         ${curLineD ? `<path d="${curLineD}" class="sp-line-current"/>` : ""}
         ${
           lastCurIdx >= 0
-            ? `<circle cx="${xOf(lastCurIdx).toFixed(1)}" cy="${ySweOf(sweSeries.current_wy[lastCurIdx]).toFixed(1)}" r="4" class="sp-current-dot"/>`
+            ? `<circle cx="${xOf(lastCurIdx).toFixed(1)}" cy="${yOf(sweSeries.current_wy[lastCurIdx]).toFixed(1)}" r="4" class="sp-current-dot"/>`
             : ""
         }
 
@@ -2319,7 +2295,7 @@ function renderSnowpackHistory(mountEl) {
             : null;
     if (dotVal != null) {
       dot.setAttribute("cx", x.toFixed(1));
-      dot.setAttribute("cy", ySweOf(dotVal).toFixed(1));
+      dot.setAttribute("cy", yOf(dotVal).toFixed(1));
       dot.setAttribute("visibility", "visible");
     } else {
       dot.setAttribute("visibility", "hidden");
