@@ -570,10 +570,10 @@ function auroraThresholds(snapshot) {
 }
 
 function kpStyle(kp, th = { kpMin: 5, kpPrimeMin: 6 }) {
-  if (kp == null) return { cls: "kp-quiet", label: "—", barCls: "" };
-  if (kp >= th.kpPrimeMin) return { cls: "kp-storm-txt", label: "Strong Aurora", barCls: "kp-storm" };
-  if (kp >= th.kpMin) return { cls: "kp-g1-txt", label: "Aurora Possible", barCls: "kp-active" };
-  return { cls: "kp-quiet", label: "Quiet", barCls: "" };
+  if (kp == null) return { cls: "kp-quiet", label: "—", shortLabel: "—", barCls: "" };
+  if (kp >= th.kpPrimeMin) return { cls: "kp-storm-txt", label: "Strong Aurora", shortLabel: "Strong", barCls: "kp-storm" };
+  if (kp >= th.kpMin) return { cls: "kp-g1-txt", label: "Aurora Possible", shortLabel: "Possible", barCls: "kp-active" };
+  return { cls: "kp-quiet", label: "Quiet", shortLabel: "Quiet", barCls: "" };
 }
 
 function findTonightPeakKp(snapshot) {
@@ -727,7 +727,7 @@ function renderCurrent(snapshot) {
     const ks = kpStyle(kpVal, auroraThresholds(snapshot));
     metrics.push({
       label: "Tonight's Aurora",
-      tag: `<span class="source-tag">${escapeHtml(ks.label)}</span>`,
+      tag: `<span class="source-tag">${escapeHtml(ks.shortLabel)}</span>`,
       valueHtml: `<span class="${ks.cls}">Kp ${kpVal.toFixed(1)}</span>`,
       detail: tonightPeakKp
         ? `Peak around ${fmtTime(tonightPeakKp.time_utc, tz, { hour: "numeric" })}`
