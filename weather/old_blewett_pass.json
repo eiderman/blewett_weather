@@ -376,6 +376,17 @@
       {
         "daily_g_scale": {},
         "g_scale": 0,
+        "headline": "ALERT: Geomagnetic K-index of 4",
+        "issue_time_utc": "2026-12-31T18:07:10Z",
+        "kind": "alert",
+        "message": "Space Weather Message Code: ALTK04\r\nSerial Number: 2706\r\nIssue Time: 2026 Dec 31 1807 UTC\r\n\r\nALERT: Geomagnetic K-index of 4 \nThreshold Reached: 2026 Dec 31 1759 UTC\nSynoptic Period: 1500-1800\nActive Warning: YES\nComment: \r\n\r\nNOAA Space Weather Scale descriptions can be found at\r\nwww.swpc.noaa.gov/noaa-scales-explanation\r\n\r\nPotential Impacts: Area of impact primarily poleward of 65 degrees Geomagnetic Latitude.\r\nInduced Currents - Weak power grid fluctuations can occur.\r\nAurora - Aurora may be visible at high latitudes such as Canada and Alaska.",
+        "product_id": "K04A",
+        "valid_from_utc": null,
+        "valid_to_utc": null
+      },
+      {
+        "daily_g_scale": {},
+        "g_scale": 0,
         "headline": "EXTENDED WARNING: Geomagnetic K-index of 4 expected",
         "issue_time_utc": "2026-12-31T16:51:24Z",
         "kind": "warning",
@@ -400,17 +411,6 @@
         "valid_to_utc": "2027-01-03T00:00:00Z"
       },
       {
-        "daily_g_scale": {},
-        "g_scale": 0,
-        "headline": "ALERT: Geomagnetic K-index of 4",
-        "issue_time_utc": "2026-12-30T18:02:49Z",
-        "kind": "alert",
-        "message": "Space Weather Message Code: ALTK04\r\nSerial Number: 2705\r\nIssue Time: 2026 Dec 30 1802 UTC\r\n\r\nALERT: Geomagnetic K-index of 4 \nThreshold Reached: 2026 Dec 30 1759 UTC\nSynoptic Period: 1500-1800\nActive Warning: YES\nComment: \r\n\r\nNOAA Space Weather Scale descriptions can be found at\r\nwww.swpc.noaa.gov/noaa-scales-explanation\r\n\r\nPotential Impacts: Area of impact primarily poleward of 65 degrees Geomagnetic Latitude.\r\nInduced Currents - Weak power grid fluctuations can occur.\r\nAurora - Aurora may be visible at high latitudes such as Canada and Alaska.",
-        "product_id": "K04A",
-        "valid_from_utc": null,
-        "valid_to_utc": null
-      },
-      {
         "daily_g_scale": {
           "2026-12-30": 1,
           "2026-12-31": 0,
@@ -426,10 +426,10 @@
         "valid_to_utc": "2027-01-02T00:00:00Z"
       }
     ],
-    "current_g_scale": 0,
-    "current_g_text": "none",
+    "current_g_scale": null,
+    "current_g_text": null,
     "feed_errors": {},
-    "fetched_at_utc": "2026-12-31T18:00:13Z",
+    "fetched_at_utc": "2026-12-31T18:23:15Z",
     "forecast_g_scale_max": 1,
     "forecast_kp_max": 5.0,
     "kp_forecast": [
@@ -567,23 +567,23 @@
         "time_utc": "2027-01-03T00:00:00Z"
       }
     ],
-    "observed_kp": 3.0,
-    "observed_kp_time_utc": "2026-12-31T17:56:00Z",
+    "observed_kp": 1.67,
+    "observed_kp_time_utc": "2026-12-31T18:19:00Z",
     "ovation": {
-      "forecast_time_utc": "2026-12-31T18:34:00Z",
+      "forecast_time_utc": "2026-12-31T18:59:00Z",
       "north_horizon_max_probability": 0,
-      "observation_time_utc": "2026-12-31T17:52:00Z",
+      "observation_time_utc": "2026-12-31T18:17:00Z",
       "overhead_probability": 0,
       "site_lat": 47,
       "site_lon_360": 239
     },
     "solar_wind": {
-      "bt_nt": 4.81,
-      "bz_gsm_nt": 1.07,
-      "density_p_cm3": 1.52,
-      "observed_at_utc": "2026-12-31T17:55:00Z",
+      "bt_nt": 4.82,
+      "bz_gsm_nt": 3.1,
+      "density_p_cm3": 1.66,
+      "observed_at_utc": "2026-12-31T18:18:00Z",
       "source": "SOLAR1",
-      "speed_kms": 639.0
+      "speed_kms": 670.7
     },
     "visibility_thresholds": {
       "g_scale_min": 1,
@@ -595,78 +595,78 @@
   "current": {
     "apparent_temperature": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T18:00:00Z",
+      "observed_at_utc": "2026-12-31T18:15:00Z",
       "source": "open_meteo",
-      "value": -9.9
+      "value": -9.5
     },
-    "cloud_cover": 87.0,
+    "cloud_cover": 89.0,
     "cloud_cover_high": 0.0,
-    "cloud_cover_low": 2.0,
-    "cloud_cover_mid": 87.0,
+    "cloud_cover_low": 8.0,
+    "cloud_cover_mid": 89.0,
     "cwop_status": "offline",
-    "dew_point": -10.9,
-    "direct_normal_irradiance": 278.9,
-    "direct_radiation": 65.0,
-    "freezing_level_height": 470.0,
+    "dew_point": -9.8,
+    "direct_normal_irradiance": 503.3,
+    "direct_radiation": 128.0,
+    "freezing_level_height": 580.0,
     "precip_today": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel",
       "value": 0.0
     },
     "precip_yesterday": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel",
       "value": 5.1
     },
     "pressure": null,
     "rain": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel",
       "value": 5.1
     },
-    "relative_humidity": 65.0,
-    "shortwave_radiation": 207.0,
+    "relative_humidity": 68.0,
+    "shortwave_radiation": 243.0,
     "snow_depth": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel",
       "value": 0.508
     },
     "temperature": {
-      "is_fallback": true,
+      "is_fallback": false,
       "observed_at_utc": "2026-12-31T18:00:00Z",
-      "source": "open_meteo",
-      "value": -5.4
+      "source": "snotel",
+      "value": -2.6
     },
-    "uv_index": 0.7,
-    "uv_index_clear_sky": 0.9,
+    "uv_index": 0.8,
+    "uv_index_clear_sky": 1.1,
     "water_year_precip": {
       "is_fallback": false,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel",
       "value": 327.7
     },
     "weather_code": 3,
     "weather_description": "Overcast",
-    "wet_bulb_temperature": -7.6,
+    "wet_bulb_temperature": -6.9,
     "wind": {
-      "direction": 341.0,
-      "direction_cardinal": "NNW",
-      "gusts": 2.3,
+      "direction": 358.0,
+      "direction_cardinal": "N",
+      "gusts": 3.2,
       "is_fallback": true,
-      "observed_at_utc": "2026-12-31T18:00:00Z",
+      "observed_at_utc": "2026-12-31T18:15:00Z",
       "source": "open_meteo",
-      "speed": 2.3
+      "speed": 2.8
     },
     "winter_rain_override_active": true,
     "yesterday_temperature": {
       "is_fallback": false,
       "max": -0.6,
       "min": -3.5,
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "source": "snotel"
     }
   },
@@ -920,6 +920,8 @@
         "apparent_temperature_max": -4.0,
         "apparent_temperature_min": -11.4,
         "date": "2026-12-31",
+        "daytime_temperature_max": -0.7,
+        "overnight_temperature_min": -7.2,
         "precipitation_probability_max": 18.0,
         "precipitation_sum": 0.6,
         "snowfall_sum": 4.2,
@@ -938,6 +940,8 @@
         "apparent_temperature_max": -5.7,
         "apparent_temperature_min": -12.2,
         "date": "2027-01-01",
+        "daytime_temperature_max": -1.8,
+        "overnight_temperature_min": -10.3,
         "precipitation_probability_max": 3.0,
         "precipitation_sum": 0.0,
         "snowfall_sum": 0.0,
@@ -956,6 +960,8 @@
         "apparent_temperature_max": -4.8,
         "apparent_temperature_min": -14.3,
         "date": "2027-01-02",
+        "daytime_temperature_max": -1.7,
+        "overnight_temperature_min": -8.4,
         "precipitation_probability_max": 69.0,
         "precipitation_sum": 0.0,
         "snowfall_sum": 0.0,
@@ -974,6 +980,8 @@
         "apparent_temperature_max": -6.1,
         "apparent_temperature_min": -11.9,
         "date": "2027-01-03",
+        "daytime_temperature_max": -3.2,
+        "overnight_temperature_min": -8.9,
         "precipitation_probability_max": 69.0,
         "precipitation_sum": 4.2,
         "snowfall_sum": 29.4,
@@ -992,6 +1000,8 @@
         "apparent_temperature_max": -6.8,
         "apparent_temperature_min": -14.6,
         "date": "2027-01-04",
+        "daytime_temperature_max": -3.8,
+        "overnight_temperature_min": -7.0,
         "precipitation_probability_max": 75.0,
         "precipitation_sum": 13.6,
         "snowfall_sum": 95.2,
@@ -1010,6 +1020,8 @@
         "apparent_temperature_max": -3.2,
         "apparent_temperature_min": -9.9,
         "date": "2027-01-05",
+        "daytime_temperature_max": -0.8,
+        "overnight_temperature_min": -0.9,
         "precipitation_probability_max": 97.0,
         "precipitation_sum": 19.1,
         "snowfall_sum": 112.0,
@@ -1028,6 +1040,8 @@
         "apparent_temperature_max": -2.8,
         "apparent_temperature_min": -8.6,
         "date": "2027-01-06",
+        "daytime_temperature_max": 0.6,
+        "overnight_temperature_min": -5.2,
         "precipitation_probability_max": 88.0,
         "precipitation_sum": 7.1,
         "snowfall_sum": 16.8,
@@ -2411,7 +2425,7 @@
   },
   "meta": {
     "cadence_minutes": 60,
-    "generated_at_utc": "2026-12-31T18:00:13Z"
+    "generated_at_utc": "2026-12-31T18:23:15Z"
   },
   "mountain_pass": null,
   "schema_version": "1.0",
@@ -2425,7 +2439,7 @@
       "snow_depth_72h": -0.051,
       "swe_24h": 5.1,
       "swe_48h": 10.2,
-      "swe_72h": 12.7
+      "swe_72h": 10.2
     },
     "historical_comparison": {
       "precip": {
@@ -2452,7 +2466,7 @@
     },
     "snotel_current": {
       "duration": "hourly",
-      "observed_at_utc": "2026-12-31T17:00:00Z",
+      "observed_at_utc": "2026-12-31T18:00:00Z",
       "precip_accum": 327.7,
       "precip_today": 0.0,
       "precip_yesterday": 5.1,
@@ -2461,100 +2475,100 @@
       "swe": 127.0,
       "temperature_max": -0.6,
       "temperature_min": -3.5,
-      "temperature_obs": -3.2,
+      "temperature_obs": -2.6,
       "water_year_precip": 327.7
     }
   },
   "source_status": {
     "astronomy": {
-      "data_timestamp_utc": "2026-12-31T17:56:00Z",
+      "data_timestamp_utc": "2026-12-31T18:19:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-31T18:00:13Z",
+      "fetched_at_utc": "2026-12-31T18:23:15Z",
       "status": "ok",
       "sub_sources": {}
     },
     "cwop": {
       "data_timestamp_utc": null,
       "error": "No observations returned by NWS/MADIS",
-      "fetched_at_utc": "2026-12-31T18:00:13Z",
+      "fetched_at_utc": "2026-12-31T18:23:15Z",
       "status": "offline",
       "sub_sources": {}
     },
     "nws": {
       "data_timestamp_utc": "2026-12-31T16:43:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-31T18:00:13Z",
+      "fetched_at_utc": "2026-12-31T18:23:15Z",
       "status": "ok",
       "sub_sources": {
         "alerts:WAZ048": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         },
         "alerts:WAZ522": {
           "data_timestamp_utc": null,
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ048": {
           "data_timestamp_utc": "2026-12-31T16:43:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast:WAZ522": {
           "data_timestamp_utc": "2026-12-31T11:58:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         }
       }
     },
     "open_meteo": {
-      "data_timestamp_utc": "2026-12-31T18:00:00Z",
+      "data_timestamp_utc": "2026-12-31T18:15:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-31T18:00:13Z",
+      "fetched_at_utc": "2026-12-31T18:23:15Z",
       "status": "ok",
       "sub_sources": {
         "air_quality": {
           "data_timestamp_utc": "2026-12-31T18:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         },
         "forecast": {
-          "data_timestamp_utc": "2026-12-31T18:00:00Z",
+          "data_timestamp_utc": "2026-12-31T18:15:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         }
       }
     },
     "snotel": {
-      "data_timestamp_utc": "2026-12-31T17:00:00Z",
+      "data_timestamp_utc": "2026-12-31T18:00:00Z",
       "error": null,
-      "fetched_at_utc": "2026-12-31T18:00:13Z",
+      "fetched_at_utc": "2026-12-31T18:23:15Z",
       "status": "ok",
       "sub_sources": {
         "daily": {
           "data_timestamp_utc": "2026-12-31T08:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         },
         "hourly": {
-          "data_timestamp_utc": "2026-12-31T17:00:00Z",
+          "data_timestamp_utc": "2026-12-31T18:00:00Z",
           "error": null,
-          "fetched_at_utc": "2026-12-31T18:00:13Z",
+          "fetched_at_utc": "2026-12-31T18:23:15Z",
           "status": "ok",
           "sub_sources": {}
         }
