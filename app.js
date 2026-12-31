@@ -1472,6 +1472,8 @@ function renderVisualForecast(snapshot) {
     const { weekday, monthDay } = fmtDayHeader(day.date, tz);
     const label = idx === 0 ? "Today" : weekday;
     const buckets = byDate.get(day.date) || { day: [], night: [] };
+    const dayHigh = day.daytime_temperature_max ?? day.temperature_max;
+    const nightLow = day.overnight_temperature_min ?? day.temperature_min;
 
     // Blank Today's day tile once daytime is over (past sunset), keeping Day/Night aligned top/bottom
     const sunsetMs = day.sunset_utc ? new Date(day.sunset_utc).getTime() : NaN;
@@ -1495,7 +1497,7 @@ function renderVisualForecast(snapshot) {
     const dayGustsMax = buckets.day.length
       ? Math.max(0, ...buckets.day.map((p) => p.wind_gusts || 0))
       : day.wind_gusts_max || 0;
-    const dayWindInfo = windGustInfo(dayGustsMax, day.temperature_max);
+    const dayWindInfo = windGustInfo(dayGustsMax, dayHigh);
     const daySecParts = [];
     if (daySnowLabel) {
       daySecParts.push(`Snow ${daySnowLabel}`);
@@ -1549,7 +1551,7 @@ function renderVisualForecast(snapshot) {
       } else if (nightCloudPct != null) {
         nightSecondary = `Clouds ${Math.round(nightCloudPct)}%`;
       } else {
-        nightSecondary = `Low ${fmtTempShort(day.temperature_min)}`;
+        nightSecondary = `Low ${fmtTempShort(nightLow)}`;
       }
     }
 
@@ -1566,7 +1568,7 @@ function renderVisualForecast(snapshot) {
         <article class="wx-tile is-day">
           <div class="wx-art-wrap">
             <img class="wx-art" src="${dayIcon}" alt="${escapeHtml(dayPrimary)}">
-            <span class="wx-temp-overlay">${fmtTempShort(day.temperature_max)}</span>
+            <span class="wx-temp-overlay">${fmtTempShort(dayHigh)}</span>
             ${daySnowLabel ? `<span class="wx-snow-pill">&#10052; ${escapeHtml(daySnowLabel)}</span>` : ""}
           </div>
           <div class="wx-tile-caption">
@@ -1585,7 +1587,7 @@ function renderVisualForecast(snapshot) {
           <div class="wx-art-wrap">
             <img class="wx-art" src="${nightIcon}" alt="${escapeHtml(nightPrimary)}">
             ${nightOppPill}
-            <span class="wx-temp-overlay">${fmtTempShort(day.temperature_min)}</span>
+            <span class="wx-temp-overlay">${fmtTempShort(nightLow)}</span>
             ${nightSnowLabel && !opportunity ? `<span class="wx-snow-pill">&#10052; ${escapeHtml(nightSnowLabel)}</span>` : ""}
           </div>
           <div class="wx-tile-caption">
@@ -1710,12 +1712,14 @@ function renderDailyTable(snapshot) {
             .map((d, idx) => {
               const { weekday, monthDay } = fmtDayHeader(d.date, tz);
               const snow = fmtSnowfallMm(d.snowfall_sum);
-              const wi = windGustInfo(d.wind_gusts_max, d.temperature_max);
+              const dayHigh = d.daytime_temperature_max ?? d.temperature_max;
+              const nightLow = d.overnight_temperature_min ?? d.temperature_min;
+              const wi = windGustInfo(d.wind_gusts_max, dayHigh);
               return `
               <tr class="${snow ? "row-highlight" : ""}">
                 <td><strong>${idx === 0 ? "Today" : escapeHtml(weekday)}</strong> ${escapeHtml(monthDay)}</td>
                 <td>${escapeHtml(wmoShortLabel(d.weather_code))}</td>
-                <td><strong>${fmtTempShort(d.temperature_max)}</strong> / ${fmtTempShort(d.temperature_min)}</td>
+                <td><strong>${fmtTempShort(dayHigh)}</strong> / ${fmtTempShort(nightLow)}</td>
                 <td>${snow ? `<strong>${escapeHtml(snow)}</strong>` : "—"}</td>
                 <td>${d.precipitation_sum > 0 ? fmtPrecipMm(d.precipitation_sum) : "—"}</td>
                 <td>${d.precipitation_probability_max != null ? `${Math.round(d.precipitation_probability_max)}%` : "—"}</td>
