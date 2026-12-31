@@ -1397,7 +1397,7 @@ function dominantCode(hourlySlice, fallbackCode) {
   return best;
 }
 
-function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
+function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct, fallbackWeatherLabel) {
   const tz = fmtTz(snapshot);
   const windows = snapshot?.astronomy?.upcoming_darkness_windows || [];
   const win = windows.find((w) => localDateKey(w.start_utc, tz) === dateStr);
@@ -1408,6 +1408,12 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
   for (const a of synAlerts) {
     if (alertToneForSynthetic(a) !== "opportunity") continue;
     if (a.valid_from_utc && localDateKey(a.valid_from_utc, tz) === dateStr) {
+      const cloudPct = nightCloudPct ?? a.metrics?.night_cloud_cover_pct;
+      const secondary =
+        cloudPct != null
+          ? `~${Math.round(cloudPct)}% clouds`
+          : fallbackWeatherLabel || "Clouds TBD";
+
       if (a.category === "aurora") {
         const th = auroraThresholds(snapshot);
         const kp = a.metrics?.kp != null ? `Kp ${a.metrics.kp}` : "Active";
@@ -1418,7 +1424,7 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
           icon: highIntensity ? "aurora-night-red" : "aurora-night",
           pill: highIntensity ? "Strong Aurora" : "Aurora",
           primary: `Aurora (${kp})`,
-          secondary: nightCloudPct != null ? `~${Math.round(nightCloudPct)}% clouds` : "Clear skies",
+          secondary,
           isPrime: a.severity === "prime",
           accent: highIntensity ? "red" : "green",
         };
@@ -1429,7 +1435,7 @@ function findNightOpportunity(snapshot, dateStr, nightHours, nightCloudPct) {
           icon: "meteor-night",
           pill: a.severity === "prime" ? "Prime Meteors" : "Meteors",
           primary: a.title.replace(t("nightsky.stripViewingOpportunity"), "").replace(t("nightsky.stripViewing"), ""),
-          secondary: nightCloudPct != null ? `~${Math.round(nightCloudPct)}% clouds` : "Clear skies",
+          secondary,
           isPrime: a.severity === "prime",
           accent: a.severity === "prime" ? "green" : "blue",
         };
@@ -1529,7 +1535,9 @@ function renderVisualForecast(snapshot) {
       ? buckets.night.reduce((s, p) => s + (p.precipitation || 0), 0)
       : 0;
     const nightCloudPct = mean(buckets.night.map((p) => p.cloud_cover).filter((v) => v != null));
-    const opportunity = findNightOpportunity(snapshot, day.date, buckets.night, nightCloudPct);
+    const nightCode = dominantCode(buckets.night, day.weather_code);
+    const nightWeatherLabel = nightCode != null ? wmoShortLabel(nightCode) : null;
+    const opportunity = findNightOpportunity(snapshot, day.date, buckets.night, nightCloudPct, nightWeatherLabel);
 
     let nightIcon;
     let nightPrimary;
@@ -1550,9 +1558,8 @@ function renderVisualForecast(snapshot) {
             : "is-opportunity-blue";
       nightOppPill = `<span class="wx-opp-pill">${escapeHtml(opportunity.pill)}</span>`;
     } else {
-      const nightCode = dominantCode(buckets.night, day.weather_code);
       nightIcon = iconPath(`${wmoToIconBase(nightCode, nightSnowMm, nightPrecipMm)}-night`);
-      nightPrimary = wmoShortLabel(nightCode);
+      nightPrimary = nightWeatherLabel || "—";
       if (nightSnowLabel) {
         nightSecondary = `Snow ${nightSnowLabel}`;
       } else if (nightPrecipMm >= 0.5) {
