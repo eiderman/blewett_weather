@@ -21,6 +21,15 @@ const state = {
   activeSiteId: null,
   explicitSrc: false,
   loadSeq: 0,
+  snowpackHistory: {
+    url: null,
+    data: null,
+    loading: false,
+    error: null,
+    reqSeq: 0,
+    showDepth: false,
+    observer: null,
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -1603,13 +1612,751 @@ function renderVisualForecast(snapshot) {
 }
 
 // ---------------------------------------------------------------------------
-// Snowpack (SNOTEL Observed / Past)
+// Snowpack (SNOTEL Observed, ESP Outlook & Water-Year History)
 // ---------------------------------------------------------------------------
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function fmtCalendarMonthDay(str) {
+  if (!str || typeof str !== "string") return "—";
+  const parts = str.split("-").map(Number);
+  let m, d;
+  if (parts.length === 3) {
+    [, m, d] = parts;
+  } else if (parts.length === 2) {
+    [m, d] = parts;
+  } else {
+    return str;
+  }
+  if (!m || !d || m < 1 || m > 12) return str;
+  return `${SHORT_MONTHS[m - 1]} ${d}`;
+}
+
+function fmtTempDelta(deltaC, digits = 1) {
+  if (deltaC == null || Number.isNaN(deltaC)) return "—";
+  const val = state.unit === "imperial" ? (deltaC * 9) / 5 : deltaC;
+  const sign = val > 0 ? "+" : "";
+  return `${sign}${val.toFixed(digits)}°${state.unit === "imperial" ? "F" : "C"}`;
+}
+
+function fmtTrendDays(daysPerDecade) {
+  if (daysPerDecade == null || Number.isNaN(daysPerDecade)) return null;
+  const sign = daysPerDecade > 0 ? "+" : "";
+  return `${sign}${daysPerDecade.toFixed(1)} d/decade`;
+}
+
+function fmtSweCompact(mm) {
+  if (mm == null || Number.isNaN(mm)) return "—";
+  if (state.unit === "imperial") {
+    return `${mmToIn(mm).toFixed(1)}"`;
+  }
+  return `${Math.round(mm)} mm`;
+}
+
+function fmtDepthCompact(m) {
+  if (m == null || Number.isNaN(m)) return "—";
+  if (state.unit === "imperial") {
+    return `${mToIn(m).toFixed(1)}"`;
+  }
+  return `${Math.round(m * 100)} cm`;
+}
+
+function resolveSnowpackHistoryUrl(snapshot) {
+  const rel = snapshot?.snowpack?.history_file;
+  if (rel && typeof rel === "string") {
+    try {
+      return new URL(rel, new URL(state.srcUrl, window.location.href)).href;
+    } catch {
+      return null;
+    }
+  }
+  if (state.manifestUrl && state.activeSiteId) {
+    const site = state.sites.find((s) => s.id === state.activeSiteId);
+    if (site?.snowpack_history_file) {
+      try {
+        return resolveSiteUrl(state.manifestUrl, site.snowpack_history_file);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function renderSnowpackOutlookHtml(outlook) {
+  if (!outlook || !outlook.mode) return "";
+  const mode = outlook.mode;
+  const nYears = Array.isArray(outlook.ensemble_years) ? outlook.ensemble_years.length : null;
+  const fDays = outlook.forecast_days_used;
+  const methodNote = [
+    nYears ? `${nYears}-yr ESP` : null,
+    fDays ? `${fDays}-day forecast` : null,
+  ]
+    .filter(Boolean)
+    .join(" + ");
+
+  if (mode === "spring_meltout" && outlook.predicted_meltout_date?.median) {
+    const pm = outlook.predicted_meltout_date;
+    const medianStr = fmtCalendarMonthDay(pm.median);
+    const iqrStr =
+      pm.p25 && pm.p75 ? `${fmtCalendarMonthDay(pm.p25)}–${fmtCalendarMonthDay(pm.p75)}` : null;
+    const p1090Str =
+      pm.p10 && pm.p90 ? `${fmtCalendarMonthDay(pm.p10)}–${fmtCalendarMonthDay(pm.p90)}` : null;
+    const shiftStr =
+      outlook.temp_regime_shift_c != null
+        ? `Winter regime ${fmtTempDelta(outlook.temp_regime_shift_c)}`
+        : null;
+    const details = [
+      iqrStr ? `Likely ${iqrStr}` : null,
+      p1090Str ? `10th–90th ${p1090Str}` : null,
+      shiftStr,
+      methodNote,
+    ].filter(Boolean);
+
+    return `
+      <div class="snowpack-outlook is-spring">
+        <div class="snowpack-outlook-main">
+          <span class="snowpack-outlook-kicker">Projected Melt-Out</span>
+          <strong class="snowpack-outlook-headline">${escapeHtml(medianStr)}</strong>
+        </div>
+        <div class="snowpack-outlook-details">
+          ${details.map((item) => `<span>${escapeHtml(item)}</span>`).join('<span class="meta-sep" aria-hidden="true">&middot;</span>')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "fall_persistence") {
+    const prob = outlook.melt_off_probability;
+    const pct = prob != null ? Math.round(prob * 100) : null;
+    const headline =
+      pct != null
+        ? `${pct}% melt-off risk before Jan 31`
+        : "Early-season snowpack";
+    const details = [
+      outlook.expected_melt_off_date
+        ? `Expected melt-off ~${fmtCalendarMonthDay(outlook.expected_melt_off_date)}`
+        : null,
+      outlook.as_of_date ? `As of ${fmtCalendarMonthDay(outlook.as_of_date)}` : null,
+      methodNote,
+    ].filter(Boolean);
+
+    return `
+      <div class="snowpack-outlook is-fall">
+        <div class="snowpack-outlook-main">
+          <span class="snowpack-outlook-kicker">Early-Season Persistence</span>
+          <strong class="snowpack-outlook-headline">${escapeHtml(headline)}</strong>
+        </div>
+        <div class="snowpack-outlook-details">
+          ${details.map((item) => `<span>${escapeHtml(item)}</span>`).join('<span class="meta-sep" aria-hidden="true">&middot;</span>')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (mode === "snow_free") {
+    return `
+      <div class="snowpack-outlook is-free">
+        <div class="snowpack-outlook-main">
+          <span class="snowpack-outlook-kicker">Snowpack Outlook</span>
+          <strong class="snowpack-outlook-headline">Snow-free</strong>
+        </div>
+        <div class="snowpack-outlook-details">
+          <span>No measurable snow water equivalent${outlook.as_of_date ? ` as of ${escapeHtml(fmtCalendarMonthDay(outlook.as_of_date))}` : ""}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  return "";
+}
+
+function disconnectSnowpackObserver() {
+  if (state.snowpackHistory.observer) {
+    state.snowpackHistory.observer.disconnect();
+    state.snowpackHistory.observer = null;
+  }
+}
+
+async function loadSnowpackHistory(url, { force = false } = {}) {
+  const sh = state.snowpackHistory;
+  if (!url) return;
+  if (!force && sh.url === url && (sh.data || sh.loading)) return;
+  disconnectSnowpackObserver();
+  const seq = ++sh.reqSeq;
+  const urlChanged = sh.url !== url;
+  sh.url = url;
+  sh.loading = true;
+  sh.error = null;
+  if (force || urlChanged) {
+    sh.data = null;
+  }
+  const mount = document.getElementById("snowpack-history-mount");
+  if (mount) renderSnowpackHistory(mount);
+
+  try {
+    const resp = await fetch(url, { cache: "no-cache" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    if (seq !== sh.reqSeq) return;
+    sh.data = data;
+    sh.loading = false;
+    sh.error = null;
+  } catch (err) {
+    if (seq !== sh.reqSeq) return;
+    sh.loading = false;
+    sh.error = err.message || "Failed to load snowpack history";
+  }
+  const activeMount = document.getElementById("snowpack-history-mount");
+  if (activeMount) renderSnowpackHistory(activeMount);
+}
+
+function niceAxisStep(maxVal, targetTicks = 5) {
+  if (!maxVal || maxVal <= 0) return 1;
+  const rough = maxVal / targetTicks;
+  const mag = 10 ** Math.floor(Math.log10(rough));
+  const norm = rough / mag;
+  let step;
+  if (norm <= 1) step = 1;
+  else if (norm <= 2) step = 2;
+  else if (norm <= 2.5) step = 2.5;
+  else if (norm <= 5) step = 5;
+  else step = 10;
+  return step * mag;
+}
+
+function buildLinePath(values, xOf, yOf, feb29Idx) {
+  let d = "";
+  let inSeg = false;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v == null) {
+      // Bridge isolated Feb 29 null in non-leap years when both neighbors exist
+      if (i === feb29Idx && i > 0 && i + 1 < values.length && values[i - 1] != null && values[i + 1] != null) {
+        continue;
+      }
+      inSeg = false;
+      continue;
+    }
+    const x = xOf(i).toFixed(1);
+    const y = yOf(v).toFixed(1);
+    d += inSeg ? `L${x},${y}` : `M${x},${y}`;
+    inSeg = true;
+  }
+  return d;
+}
+
+function buildBandPath(lower, upper, xOf, yOf, feb29Idx) {
+  const segments = [];
+  let seg = [];
+  for (let i = 0; i < lower.length; i++) {
+    const lo = lower[i];
+    const hi = upper[i];
+    if (lo == null || hi == null) {
+      if (
+        i === feb29Idx &&
+        i > 0 &&
+        i + 1 < lower.length &&
+        lower[i - 1] != null &&
+        upper[i - 1] != null &&
+        lower[i + 1] != null &&
+        upper[i + 1] != null
+      ) {
+        continue;
+      }
+      if (seg.length > 1) segments.push(seg);
+      seg = [];
+      continue;
+    }
+    seg.push({ i, lo, hi });
+  }
+  if (seg.length > 1) segments.push(seg);
+
+  return segments
+    .map((pts) => {
+      const top = pts
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.i).toFixed(1)},${yOf(p.hi).toFixed(1)}`)
+        .join("");
+      const bot = pts
+        .slice()
+        .reverse()
+        .map((p) => `L${xOf(p.i).toFixed(1)},${yOf(p.lo).toFixed(1)}`)
+        .join("");
+      return `${top}${bot}Z`;
+    })
+    .join(" ");
+}
+
+function buildFanProjectionSeries(sweFan, dayIndexMap) {
+  if (!sweFan?.start_date || !Array.isArray(sweFan.median) || !sweFan.median.length) {
+    return null;
+  }
+  const [y, m, d] = sweFan.start_date.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const startMs = Date.UTC(y, m - 1, d);
+  const len = sweFan.median.length;
+  const points = [];
+  const byIdx = new Map();
+
+  for (let k = 0; k < len; k++) {
+    const dt = new Date(startMs + k * 86400000);
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(dt.getUTCDate()).padStart(2, "0");
+    const idx = dayIndexMap.get(`${mm}-${dd}`);
+    if (idx == null) continue;
+    const pt = {
+      idx,
+      p25: sweFan.p25?.[k] ?? null,
+      median: sweFan.median?.[k] ?? null,
+      p75: sweFan.p75?.[k] ?? null,
+    };
+    points.push(pt);
+    byIdx.set(idx, pt);
+  }
+  return points.length ? { points, byIdx } : null;
+}
+
+function renderSnowpackHistory(mountEl) {
+  const sh = state.snowpackHistory;
+  if (!mountEl) return;
+
+  if (sh.loading && !sh.data) {
+    mountEl.innerHTML = `<div class="snowpack-history-status">Loading water-year snowpack history&hellip;</div>`;
+    return;
+  }
+
+  if (sh.error && !sh.data) {
+    mountEl.innerHTML = `
+      <div class="snowpack-history-status is-error">
+        <span>Could not load water-year history (${escapeHtml(sh.error)}).</span>
+        <button type="button" class="chart-toggle-btn" id="snowpack-retry-btn">Retry</button>
+      </div>
+    `;
+    document.getElementById("snowpack-retry-btn")?.addEventListener("click", () => {
+      loadSnowpackHistory(sh.url, { force: true });
+    });
+    return;
+  }
+
+  const hist = sh.data;
+  if (!hist?.water_year_days?.length || !hist?.swe_mm) {
+    mountEl.innerHTML = "";
+    return;
+  }
+
+  const days = hist.water_year_days;
+  const N = days.length;
+  const dayIndexMap = new Map();
+  days.forEach((md, i) => dayIndexMap.set(md, i));
+  const feb29Idx = dayIndexMap.get("02-29") ?? -1;
+
+  const swe = hist.swe_mm;
+  const dep = hist.snow_depth_m;
+  const hasDepth = Boolean(dep && (dep.current_wy || dep.median));
+  const showDepth = hasDepth && sh.showDepth;
+
+  const sweUnit = state.unit === "imperial" ? "in" : "mm";
+  const depUnit = state.unit === "imperial" ? "in" : "cm";
+  const toSweDisplay = (mm) => (mm == null ? null : state.unit === "imperial" ? mmToIn(mm) : mm);
+  const toDepDisplay = (m) => (m == null ? null : state.unit === "imperial" ? mToIn(m) : m * 100);
+
+  const fan =
+    hist.trajectory?.outlook?.mode === "spring_meltout"
+      ? buildFanProjectionSeries(hist.trajectory?.swe_fan_mm, dayIndexMap)
+      : null;
+
+  // Convert SWE arrays into display units
+  const sweSeries = {};
+  for (const key of ["por_min", "por_max", "p10", "p30", "median", "p70", "p90", "current_wy", "previous_wy"]) {
+    sweSeries[key] = Array.isArray(swe[key]) ? swe[key].map(toSweDisplay) : new Array(N).fill(null);
+  }
+
+  let maxSwe = 0;
+  for (const key of ["por_max", "p90", "current_wy", "previous_wy"]) {
+    for (const v of sweSeries[key]) {
+      if (v != null && v > maxSwe) maxSwe = v;
+    }
+  }
+  if (fan) {
+    for (const pt of fan.points) {
+      const v = toSweDisplay(pt.p75 ?? pt.median);
+      if (v != null && v > maxSwe) maxSwe = v;
+    }
+  }
+  const sweStep = niceAxisStep(Math.max(maxSwe, state.unit === "imperial" ? 5 : 100), 5);
+  const sweMax = Math.max(sweStep * 2, Math.ceil((maxSwe * 1.05) / sweStep) * sweStep);
+
+  // Depth display arrays (if toggled on)
+  const depCur = hasDepth && Array.isArray(dep.current_wy) ? dep.current_wy.map(toDepDisplay) : [];
+  const depMed = hasDepth && Array.isArray(dep.median) ? dep.median.map(toDepDisplay) : [];
+  let maxDep = 0;
+  if (showDepth) {
+    for (const arr of [depCur, depMed]) {
+      for (const v of arr) {
+        if (v != null && v > maxDep) maxDep = v;
+      }
+    }
+  }
+  const depStep = niceAxisStep(Math.max(maxDep, state.unit === "imperial" ? 20 : 50), 5);
+  const depMax = Math.max(depStep * 2, Math.ceil((maxDep * 1.08) / depStep) * depStep);
+
+  // SVG geometry
+  const W = 960;
+  const H = 315;
+  const padL = 56;
+  const padR = showDepth ? 56 : 22;
+  const padT = 22;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const xOf = (i) => padL + (i / (N - 1)) * plotW;
+  const ySweOf = (v) => padT + plotH - (v / sweMax) * plotH;
+  const yDepOf = (v) => padT + plotH - (v / depMax) * plotH;
+
+  // Grid & Y ticks
+  const yTicks = [];
+  for (let v = 0; v <= sweMax + sweStep * 0.01; v += sweStep) {
+    yTicks.push(v);
+  }
+  const depTicks = [];
+  if (showDepth) {
+    for (let v = 0; v <= depMax + depStep * 0.01; v += depStep) {
+      depTicks.push(v);
+    }
+  }
+
+  // Month ticks (1st of each month)
+  const monthTicks = [];
+  for (let i = 0; i < N; i++) {
+    if (days[i].endsWith("-01")) {
+      const mNum = Number(days[i].slice(0, 2));
+      monthTicks.push({ i, label: SHORT_MONTHS[mNum - 1] });
+    }
+  }
+
+  // Build SVG paths
+  const porBandD = buildBandPath(sweSeries.por_min, sweSeries.por_max, xOf, ySweOf, feb29Idx);
+  const p1090BandD = buildBandPath(sweSeries.p10, sweSeries.p90, xOf, ySweOf, feb29Idx);
+  const p3070BandD = buildBandPath(sweSeries.p30, sweSeries.p70, xOf, ySweOf, feb29Idx);
+  const medianLineD = buildLinePath(sweSeries.median, xOf, ySweOf, feb29Idx);
+  const prevLineD = buildLinePath(sweSeries.previous_wy, xOf, ySweOf, feb29Idx);
+  const curLineD = buildLinePath(sweSeries.current_wy, xOf, ySweOf, feb29Idx);
+
+  // Latest observed point in current_wy
+  let lastCurIdx = -1;
+  for (let i = N - 1; i >= 0; i--) {
+    if (sweSeries.current_wy[i] != null) {
+      lastCurIdx = i;
+      break;
+    }
+  }
+
+  // Projection fan SVG paths
+  let fanBandD = "";
+  let fanMedianD = "";
+  if (fan && fan.points.length > 1) {
+    const bandPts = fan.points.filter((p) => p.p25 != null && p.p75 != null);
+    if (bandPts.length > 1) {
+      const top = bandPts
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.p75)).toFixed(1)}`)
+        .join("");
+      const bot = bandPts
+        .slice()
+        .reverse()
+        .map((p) => `L${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.p25)).toFixed(1)}`)
+        .join("");
+      fanBandD = `${top}${bot}Z`;
+    }
+    const medPts = fan.points.filter((p) => p.median != null);
+    if (medPts.length > 1) {
+      fanMedianD = medPts
+        .map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.idx).toFixed(1)},${ySweOf(toSweDisplay(p.median)).toFixed(1)}`)
+        .join("");
+    }
+  }
+
+  // Predicted melt-out median marker
+  const predMeltDate = hist.trajectory?.outlook?.predicted_meltout_date?.median;
+  const predMeltIdx = predMeltDate ? dayIndexMap.get(predMeltDate.slice(5)) : null;
+
+  // Depth overlay paths
+  const depMedD = showDepth ? buildLinePath(depMed, xOf, yDepOf, feb29Idx) : "";
+  const depCurD = showDepth ? buildLinePath(depCur, xOf, yDepOf, feb29Idx) : "";
+
+  const wy = hist.meta?.water_year;
+  const baseStart = hist.meta?.baseline_start_year;
+  const baseEnd = hist.meta?.baseline_end_year;
+  const baseCount = hist.meta?.baseline_year_count;
+  const porStart = hist.meta?.por_start_year;
+  const porEnd = hist.meta?.por_end_year;
+  const porCount = hist.meta?.por_year_count;
+
+  const defaultReadout = `WY ${wy || ""} SWE (${sweUnit})${baseStart && baseEnd ? ` vs ${baseStart}–${baseEnd} baseline` : ""} · Hover or tap chart for daily detail`;
+
+  // Season stats cards
+  const ss = hist.season_stats;
+  let statsHtml = "";
+  if (ss) {
+    const statCards = [];
+    if (ss.sustained_onset) {
+      const o = ss.sustained_onset;
+      const curOnset = ss.current_wy_onset ? fmtCalendarMonthDay(ss.current_wy_onset) : "Not yet";
+      const trend = fmtTrendDays(ss.onset_trend_days_per_decade);
+      statCards.push({
+        label: "Sustained Onset",
+        value: curOnset,
+        detail: `Median ${fmtCalendarMonthDay(o.median)} (IQR ${fmtCalendarMonthDay(o.p25)}–${fmtCalendarMonthDay(o.p75)})${trend ? ` · Trend ${trend}` : ""}`,
+      });
+    }
+    if (ss.peak_swe_mm || ss.peak_swe_date) {
+      const pSwe = ss.peak_swe_mm;
+      const pDate = ss.peak_swe_date;
+      const curPeakVal = ss.current_wy_peak_swe_mm != null ? fmtSweCompact(ss.current_wy_peak_swe_mm) : "—";
+      const curPeakDate = ss.current_wy_peak_date ? ` (${fmtCalendarMonthDay(ss.current_wy_peak_date)})` : "";
+      const medParts = [
+        pSwe?.median != null ? `Median ${fmtSweCompact(pSwe.median)}` : null,
+        pDate?.median ? `around ${fmtCalendarMonthDay(pDate.median)}` : null,
+        pDate?.p25 && pDate?.p75 ? `(${fmtCalendarMonthDay(pDate.p25)}–${fmtCalendarMonthDay(pDate.p75)})` : null,
+      ].filter(Boolean);
+      statCards.push({
+        label: "Peak SWE",
+        value: `${curPeakVal}${curPeakDate}`,
+        detail: medParts.join(" ") || "—",
+      });
+    }
+    if (ss.melt_out) {
+      const m = ss.melt_out;
+      const trend = fmtTrendDays(ss.melt_out_trend_days_per_decade);
+      const val = predMeltDate
+        ? `Proj. ${fmtCalendarMonthDay(predMeltDate)}`
+        : fmtCalendarMonthDay(m.median);
+      statCards.push({
+        label: "Melt-Out",
+        value: val,
+        detail: `Median ${fmtCalendarMonthDay(m.median)} (IQR ${fmtCalendarMonthDay(m.p25)}–${fmtCalendarMonthDay(m.p75)})${trend ? ` · Trend ${trend}` : ""}`,
+      });
+    }
+    if (statCards.length) {
+      statsHtml = `
+        <div class="snowpack-stats-grid">
+          ${statCards
+            .map(
+              (c) => `
+            <div class="metric-box snowpack-stat-box">
+              <div class="metric-label"><span>${escapeHtml(c.label)}</span></div>
+              <div class="metric-value snowpack-stat-val">${escapeHtml(c.value)}</div>
+              <div class="metric-detail">${escapeHtml(c.detail)}</div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+    }
+  }
+
+  const metaParts = [
+    baseStart && baseEnd ? `Baseline: WY ${baseStart}–${baseEnd} (${baseCount} yrs)` : null,
+    porStart && porEnd ? `Period of Record: WY ${porStart}–${porEnd} (${porCount} yrs)` : null,
+  ].filter(Boolean);
+
+  mountEl.innerHTML = `
+    <div class="snowpack-history-head">
+      <div>
+        <h3 class="snowpack-history-title">Water Year ${escapeHtml(String(wy || ""))} Snowpack History</h3>
+        <div id="snowpack-chart-readout" class="section-sub">${escapeHtml(defaultReadout)}</div>
+      </div>
+      ${
+        hasDepth
+          ? `<button type="button" id="snowpack-depth-toggle" class="chart-toggle-btn ${showDepth ? "active" : ""}" aria-pressed="${showDepth}">
+              Snow Depth Overlay
+            </button>`
+          : ""
+      }
+    </div>
+    <div class="snowpack-chart-wrap">
+      <svg id="snowpack-svg" class="snowpack-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Water year snow water equivalent percentile chart">
+        <!-- Horizontal grid lines & left SWE Y-axis -->
+        ${yTicks
+          .map((v) => {
+            const y = ySweOf(v).toFixed(1);
+            const label = state.unit === "imperial" ? `${Number(v.toFixed(1))}"` : `${Math.round(v)}`;
+            return `
+              <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid-line"/>
+              <text x="${padL - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" class="sp-axis-text">${label}</text>
+            `;
+          })
+          .join("")}
+        <text x="${padL - 8}" y="${padT - 8}" text-anchor="end" class="sp-axis-unit">SWE (${sweUnit})</text>
+
+        <!-- Optional right Snow Depth Y-axis -->
+        ${
+          showDepth
+            ? `${depTicks
+                .map((v) => {
+                  const y = yDepOf(v).toFixed(1);
+                  const label = state.unit === "imperial" ? `${Math.round(v)}"` : `${Math.round(v)}`;
+                  return `<text x="${W - padR + 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="start" class="sp-axis-text sp-axis-depth">${label}</text>`;
+                })
+                .join("")}
+               <text x="${W - padR + 8}" y="${padT - 8}" text-anchor="start" class="sp-axis-unit sp-axis-depth">Depth (${depUnit})</text>`
+            : ""
+        }
+
+        <!-- Month vertical dividers & labels -->
+        ${monthTicks
+          .map(({ i, label }) => {
+            const x = xOf(i).toFixed(1);
+            return `
+              <line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="sp-month-line"/>
+              <text x="${(Number(x) + 4).toFixed(1)}" y="${H - 10}" text-anchor="start" class="sp-axis-text">${label}</text>
+            `;
+          })
+          .join("")}
+
+        <!-- Percentile & POR bands -->
+        ${porBandD ? `<path d="${porBandD}" class="sp-band-por"/>` : ""}
+        ${p1090BandD ? `<path d="${p1090BandD}" class="sp-band-p10-90"/>` : ""}
+        ${p3070BandD ? `<path d="${p3070BandD}" class="sp-band-p30-70"/>` : ""}
+
+        <!-- ESP Projection Fan -->
+        ${fanBandD ? `<path d="${fanBandD}" class="sp-fan-band"/>` : ""}
+        ${fanMedianD ? `<path d="${fanMedianD}" class="sp-fan-median"/>` : ""}
+
+        <!-- Predicted melt-out marker -->
+        ${
+          predMeltIdx != null
+            ? (() => {
+                const mx = xOf(predMeltIdx);
+                const flipLeft = mx > W - padR - 115;
+                return `<line x1="${mx.toFixed(1)}" y1="${padT}" x2="${mx.toFixed(1)}" y2="${padT + plotH}" class="sp-meltout-line"/>
+               <text x="${(flipLeft ? mx - 5 : mx + 5).toFixed(1)}" y="${padT + 14}" text-anchor="${flipLeft ? "end" : "start"}" class="sp-meltout-label">Melt-out ${escapeHtml(fmtCalendarMonthDay(predMeltDate))}</text>`;
+              })()
+            : ""
+        }
+
+        <!-- Reference lines -->
+        ${prevLineD ? `<path d="${prevLineD}" class="sp-line-prev"/>` : ""}
+        ${medianLineD ? `<path d="${medianLineD}" class="sp-line-median"/>` : ""}
+
+        <!-- Optional Snow Depth overlay -->
+        ${depMedD ? `<path d="${depMedD}" class="sp-line-depth-median"/>` : ""}
+        ${depCurD ? `<path d="${depCurD}" class="sp-line-depth"/>` : ""}
+
+        <!-- Current Water Year SWE -->
+        ${curLineD ? `<path d="${curLineD}" class="sp-line-current"/>` : ""}
+        ${
+          lastCurIdx >= 0
+            ? `<circle cx="${xOf(lastCurIdx).toFixed(1)}" cy="${ySweOf(sweSeries.current_wy[lastCurIdx]).toFixed(1)}" r="4" class="sp-current-dot"/>`
+            : ""
+        }
+
+        <!-- Interactive hover elements -->
+        <line id="sp-crosshair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" class="sp-crosshair" visibility="hidden"/>
+        <circle id="sp-hover-dot" cx="0" cy="0" r="4.5" class="sp-hover-dot" visibility="hidden"/>
+        <rect id="sp-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
+      </svg>
+    </div>
+    <div class="snowpack-legend">
+      <span class="legend-item"><span class="legend-swatch sp-sw-current"></span>WY ${escapeHtml(String(wy || ""))}</span>
+      <span class="legend-item"><span class="legend-swatch sp-sw-median"></span>Median</span>
+      <span class="legend-item"><span class="legend-swatch is-dashed sp-sw-prev"></span>WY ${wy ? wy - 1 : "Prev"}</span>
+      <span class="legend-item"><span class="legend-swatch is-bar sp-sw-p3070"></span>30–70%</span>
+      <span class="legend-item"><span class="legend-swatch is-bar sp-sw-p1090"></span>10–90%</span>
+      <span class="legend-item"><span class="legend-swatch is-bar sp-sw-por"></span>Min–Max</span>
+      ${fan ? `<span class="legend-item"><span class="legend-swatch is-bar sp-sw-fan"></span>ESP Projection (25–75%)</span>` : ""}
+      ${showDepth ? `<span class="legend-item"><span class="legend-swatch sp-sw-depth"></span>Snow Depth</span>` : ""}
+    </div>
+    ${statsHtml}
+    ${metaParts.length ? `<div class="snowpack-meta-note">${escapeHtml(metaParts.join(" · "))}</div>` : ""}
+  `;
+
+  // Wire depth toggle
+  document.getElementById("snowpack-depth-toggle")?.addEventListener("click", () => {
+    state.snowpackHistory.showDepth = !state.snowpackHistory.showDepth;
+    renderSnowpackHistory(mountEl);
+  });
+
+  // Wire hover / touch readout
+  const svg = document.getElementById("snowpack-svg");
+  const hit = document.getElementById("sp-hit");
+  const crosshair = document.getElementById("sp-crosshair");
+  const dot = document.getElementById("sp-hover-dot");
+  const readoutEl = document.getElementById("snowpack-chart-readout");
+  if (!svg || !hit || !crosshair || !dot || !readoutEl) return;
+
+  const updateHover = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    const svgX = ((clientX - rect.left) / rect.width) * W;
+    const ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+    const idx = Math.round(ratio * (N - 1));
+    const x = xOf(idx);
+
+    crosshair.setAttribute("x1", x.toFixed(1));
+    crosshair.setAttribute("x2", x.toFixed(1));
+    crosshair.setAttribute("visibility", "visible");
+
+    const curMm = swe.current_wy?.[idx];
+    const medMm = swe.median?.[idx];
+    const prevMm = swe.previous_wy?.[idx];
+    const fanPt = fan?.byIdx.get(idx);
+
+    const dotVal =
+      curMm != null
+        ? toSweDisplay(curMm)
+        : fanPt?.median != null
+          ? toSweDisplay(fanPt.median)
+          : medMm != null
+            ? toSweDisplay(medMm)
+            : null;
+    if (dotVal != null) {
+      dot.setAttribute("cx", x.toFixed(1));
+      dot.setAttribute("cy", ySweOf(dotVal).toFixed(1));
+      dot.setAttribute("visibility", "visible");
+    } else {
+      dot.setAttribute("visibility", "hidden");
+    }
+
+    const parts = [fmtCalendarMonthDay(days[idx])];
+    if (curMm != null) {
+      const pct = medMm > 0 ? ` (${Math.round((curMm / medMm) * 100)}%)` : "";
+      parts.push(`WY ${wy}: ${fmtSweCompact(curMm)}${pct}`);
+    } else if (fanPt?.median != null) {
+      const range =
+        fanPt.p25 != null && fanPt.p75 != null
+          ? ` (${fmtSweCompact(fanPt.p25)}–${fmtSweCompact(fanPt.p75)})`
+          : "";
+      parts.push(`Proj: ${fmtSweCompact(fanPt.median)}${range}`);
+    }
+    if (medMm != null) parts.push(`Med: ${fmtSweCompact(medMm)}`);
+    if (prevMm != null) parts.push(`WY ${wy ? wy - 1 : "Prev"}: ${fmtSweCompact(prevMm)}`);
+    if (hasDepth) {
+      const dCur = dep.current_wy?.[idx];
+      const dMed = dep.median?.[idx];
+      if (dCur != null) {
+        parts.push(`Depth: ${fmtDepthCompact(dCur)}${dMed != null ? ` (med ${fmtDepthCompact(dMed)})` : ""}`);
+      } else if (showDepth && dMed != null) {
+        parts.push(`Med Depth: ${fmtDepthCompact(dMed)}`);
+      }
+    }
+    readoutEl.textContent = parts.join(" · ");
+  };
+
+  hit.addEventListener("pointermove", (e) => updateHover(e.clientX));
+  hit.addEventListener("pointerdown", (e) => updateHover(e.clientX));
+  hit.addEventListener("pointerleave", () => {
+    crosshair.setAttribute("visibility", "hidden");
+    dot.setAttribute("visibility", "hidden");
+    readoutEl.textContent = defaultReadout;
+  });
+}
 
 function renderSnowpack(snapshot) {
   const section = document.getElementById("snowpack-section");
   const sp = snapshot?.snowpack;
   if (!sp?.snotel_current) {
+    disconnectSnowpackObserver();
     section.classList.add("hidden");
     return;
   }
@@ -1643,25 +2390,31 @@ function renderSnowpack(snapshot) {
   ];
 
   if (hist?.snow_depth?.percent_of_median != null) {
+    const yrs = hist.snow_depth.sample_years;
     cards.push({
       label: "Depth vs Median",
       value: `${Math.round(hist.snow_depth.percent_of_median)}%`,
-      detail: `Median ${fmtSnowDepth(hist.snow_depth.median)} (${hist.sample_years} yrs)`,
+      detail: `Median ${fmtSnowDepth(hist.snow_depth.median)}${yrs ? ` (${yrs} yrs)` : ""}`,
     });
   }
   if (hist?.swe?.percent_of_median != null) {
+    const yrs = hist.swe.sample_years;
     cards.push({
       label: "SWE vs Median",
       value: `${Math.round(hist.swe.percent_of_median)}%`,
-      detail: `Median ${fmtPrecipMm(hist.swe.median)}`,
+      detail: `Median ${fmtPrecipMm(hist.swe.median)}${yrs ? ` (${yrs} yrs)` : ""}`,
     });
   }
+
+  const outlookHtml = renderSnowpackOutlookHtml(sp.outlook);
+  const historyUrl = resolveSnowpackHistoryUrl(snapshot);
 
   section.innerHTML = `
     <div class="section-head">
       <h2>Observed Snowpack (SNOTEL)</h2>
       <span class="section-sub">${escapeHtml(cur.station_triplet)} &middot; Observed ${fmtDateTime(cur.observed_at_utc, tz)}</span>
     </div>
+    ${outlookHtml}
     <div class="snowpack-grid">
       ${cards
         .map(
@@ -1675,7 +2428,36 @@ function renderSnowpack(snapshot) {
         )
         .join("")}
     </div>
+    ${historyUrl ? `<div id="snowpack-history-mount" class="snowpack-history"></div>` : ""}
   `;
+
+  disconnectSnowpackObserver();
+  if (!historyUrl) return;
+
+  const mount = document.getElementById("snowpack-history-mount");
+  if (!mount) return;
+
+  const sh = state.snowpackHistory;
+  if (sh.url === historyUrl && (sh.data || sh.loading || sh.error)) {
+    renderSnowpackHistory(mount);
+    return;
+  }
+
+  if ("IntersectionObserver" in window) {
+    mount.innerHTML = `<div class="snowpack-history-status">Water-year chart loads on scroll&hellip;</div>`;
+    sh.observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          disconnectSnowpackObserver();
+          loadSnowpackHistory(historyUrl);
+        }
+      },
+      { rootMargin: "250px 0px" }
+    );
+    sh.observer.observe(mount);
+  } else {
+    loadSnowpackHistory(historyUrl);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2203,7 +2985,7 @@ function wireControls() {
   document.getElementById("unit-metric").classList.toggle("active", state.unit === "metric");
 }
 
-async function loadSnapshot() {
+async function loadSnapshot({ forceHistory = false } = {}) {
   const seq = ++state.loadSeq;
   const srcUrl = state.srcUrl;
   const refreshBtn = document.getElementById("refresh-btn");
@@ -2217,6 +2999,16 @@ async function loadSnapshot() {
     if (seq !== state.loadSeq) return;
     state.snapshot = data;
     state.lastFetchMs = Date.now();
+    // Invalidate snowpack history cache if URL changed or explicit refresh requested
+    const nextHistoryUrl = resolveSnowpackHistoryUrl(data);
+    if (forceHistory || nextHistoryUrl !== state.snowpackHistory.url) {
+      disconnectSnowpackObserver();
+      state.snowpackHistory.reqSeq++;
+      state.snowpackHistory.url = null;
+      state.snowpackHistory.data = null;
+      state.snowpackHistory.loading = false;
+      state.snowpackHistory.error = null;
+    }
     document.getElementById("load-error").classList.add("hidden");
     document.getElementById("current-section").classList.remove("hidden");
     renderAll();
@@ -2313,7 +3105,7 @@ async function selectSite(siteId, { historyMode = "replace", persist = true } = 
   }
   const select = document.getElementById("site-select");
   if (select) select.value = site.id;
-  await loadSnapshot();
+  await loadSnapshot({ forceHistory: true });
 }
 
 async function refreshData() {
@@ -2329,7 +3121,7 @@ async function refreshData() {
       renderSiteSelector();
     }
   }
-  await loadSnapshot();
+  await loadSnapshot({ forceHistory: true });
 }
 
 async function init() {
